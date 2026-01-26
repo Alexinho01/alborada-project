@@ -2,6 +2,8 @@ package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "usuarios")
@@ -16,13 +18,19 @@ public class Usuario {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Column(unique = true, nullable = false)
-    private Integer rol;
-
     @Column(length = 20)
     private String telefono;
 
     @ManyToOne
     @JoinColumn(name = "unidad_id")
     private Unidad unidad;
+
+    @ManyToMany(fetch = FetchType.EAGER)
+
+    @JoinTable(
+            name = "usuarios_roles",
+            joinColumns = @JoinColumn(name = "usuario_id"),
+            inverseJoinColumns = @JoinColumn(name = "role_id")
+    )
+    private Set<Role> roles = new HashSet<>();
 }
