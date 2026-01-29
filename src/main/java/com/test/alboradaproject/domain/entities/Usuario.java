@@ -18,7 +18,7 @@ public class Usuario {
     @Column(unique = true, nullable = false)
     private String email;
 
-    @Column(length = 20)
+    @Column(length = 20, unique = true)
     private String telefono;
 
     @ManyToOne

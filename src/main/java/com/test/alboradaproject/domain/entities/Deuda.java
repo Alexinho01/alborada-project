@@ -11,6 +11,13 @@ public class Deuda {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    public enum TipoDeuda {
+        REGISTRO, CUOTA_MENSUAL, BENEFICIOS
+    }
+
+    @Enumerated(EnumType.STRING)
+    private TipoDeuda tipo;
+
     @Column(precision = 10, scale = 2, nullable = false)
     private java.math.BigDecimal monto;
 
