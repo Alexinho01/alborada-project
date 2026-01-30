@@ -79,4 +79,6 @@ public class BeneficiarioService {
         d.setBeneficiario(b);
         deudaRepo.save(d);
     }
+    //recordar agregar deuda interna de unidad (campamento o actividades internas)
+
 }
