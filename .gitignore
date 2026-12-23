@@ -35,6 +35,9 @@ build/
 ### Configuración local ###
 CLAUDE.md
 .claude/
+skills-lock.json
 
 ### Documentación local ###
 docs/
+# Playwright CLI output (may contain credentials)
+.playwright-cli/
