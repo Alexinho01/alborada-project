@@ -2,6 +2,8 @@ package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
+import com.test.alboradaproject.dto.CredencialResponse;
+import com.test.alboradaproject.dto.DeudaFila;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -59,4 +61,48 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL
               and d.mesRef > :mesRef and d.pago.id <> :pagoId""")
     boolean hayCuotaPosteriorPagadaConOtroPago(Long beneficiarioId, String mesRef, Long pagoId);
+
+    boolean existsByBeneficiarioIdInAndTipoAndVenceAndMotivoIgnoreCase(Collection<Long> beneficiarioIds, TipoDeuda tipo,
+                                                                       LocalDate vence, String motivo);
+
+    // Proyecciones y no entidades, para que las listas no hagan una consulta por fila
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaFila(
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+            from Deuda d left join d.pago p
+            left join d.beneficiario b left join b.unidad bu
+            left join d.usuario u left join u.unidad uu
+            where d.beneficiario.id = :beneficiarioId
+            order by d.vence, d.id""")
+    List<DeudaFila> deBeneficiario(Long beneficiarioId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaFila(
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+            from Deuda d left join d.pago p
+            left join d.beneficiario b left join b.unidad bu
+            left join d.usuario u left join u.unidad uu
+            where d.pago.id in :pagoIds
+            order by d.id""")
+    List<DeudaFila> dePagos(Collection<Long> pagoIds);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaFila(
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+            from Deuda d left join d.pago p
+            left join d.beneficiario b left join b.unidad bu
+            left join d.usuario u left join u.unidad uu
+            where d.estado = 'PENDIENTE' and d.vence < :hoy and (:todo = true or bu.id = :unidadId)
+            order by d.vence, d.id""")
+    List<DeudaFila> atrasadas(LocalDate hoy, boolean todo, Long unidadId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.CredencialResponse(d.id, u.id, u.nombre, d.estado, d.vence)
+            from Deuda d join d.usuario u
+            where d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO and d.mesRef = :temporada
+            order by u.nombre, d.id""")
+    List<CredencialResponse> credenciales(String temporada);
 }

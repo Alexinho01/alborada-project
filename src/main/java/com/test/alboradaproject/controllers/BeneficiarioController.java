@@ -3,16 +3,21 @@ package com.test.alboradaproject.controllers;
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.ApoderadoResponse;
 import com.test.alboradaproject.dto.BeneficiarioResponse;
+import com.test.alboradaproject.dto.BeneficiarioResumenResponse;
+import com.test.alboradaproject.dto.DeudaDetalleResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.Sesion;
 import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.BeneficiarioService;
+import com.test.alboradaproject.services.ConsultaService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/beneficiarios")
@@ -23,6 +28,20 @@ public class BeneficiarioController {
 
     @Autowired
     private ApoderadoService apoderadoService;
+
+    @Autowired
+    private ConsultaService consultaService;
+
+    @GetMapping
+    public List<BeneficiarioResumenResponse> listar(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return consultaService.beneficiarios(sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/{id}/deudas")
+    public List<DeudaDetalleResponse> deudas(@PathVariable Long id,
+                                             @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return consultaService.deudas(id, sesion.id(), Sesion.rol(auth));
+    }
 
     @PostMapping("/inscribir")
     @ResponseStatus(HttpStatus.CREATED)

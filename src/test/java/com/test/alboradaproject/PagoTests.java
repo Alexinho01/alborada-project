@@ -285,6 +285,12 @@ class PagoTests {
         pagar(id, "2026-04", "2026-05").andExpect(status().isCreated());
         long pago = pagoRepo.findAll().getFirst().getId();
 
+        mvc.perform(get("/api/pagos").session(sesion))
+                .andExpect(jsonPath("$[0].beneficiarioId").value(id))
+                .andExpect(jsonPath("$[0].usuarioId").isEmpty())
+                .andExpect(jsonPath("$[0].nombre").value("Niño"))
+                .andExpect(jsonPath("$[0].deudas.length()").value(2));
+
         reloj.fijar("2026-05-12");
         anular(sesion, pago, "Se marcó al niño equivocado").andExpect(status().isOk());
 
@@ -294,7 +300,10 @@ class PagoTests {
                 .andExpect(jsonPath("$[0].registradoPor").value("tesorero"))
                 .andExpect(jsonPath("$[0].anuladoPor").value("tesorero"))
                 .andExpect(jsonPath("$[0].anuladoFecha").value("2026-05-12T12:00:00"))
-                .andExpect(jsonPath("$[0].anuladoMotivo").value("Se marcó al niño equivocado"));
+                .andExpect(jsonPath("$[0].anuladoMotivo").value("Se marcó al niño equivocado"))
+                .andExpect(jsonPath("$[0].beneficiarioId").isEmpty())
+                .andExpect(jsonPath("$[0].nombre").isEmpty())
+                .andExpect(jsonPath("$[0].deudas").isEmpty());
         assertThat(registro("ANULAR_PAGO")).containsExactly("pago " + pago + ", deudas "
                 + deudas(id).stream().map(Deuda::getId).sorted().toList());
         anular(sesion, pago, "Otra vez").andExpect(status().isConflict());

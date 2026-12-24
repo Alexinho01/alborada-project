@@ -3,6 +3,7 @@ package com.test.alboradaproject.domain.entities;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
 import lombok.ToString;
 import org.hibernate.annotations.ColumnDefault;
 import org.hibernate.annotations.DynamicUpdate;
@@ -15,6 +16,8 @@ import java.util.Set;
 @Data
 // Cada operación escribe solo lo que cambió: un cambio de rol no repone la contraseña anterior
 @DynamicUpdate
+// Solo por id: si el hash cambiara con los datos, Hibernate borraría los vínculos de un apoderado editado
+@EqualsAndHashCode(of = "id")
 public class Usuario {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)

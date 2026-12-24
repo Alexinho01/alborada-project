@@ -1,6 +1,7 @@
 package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Beneficiario;
+import com.test.alboradaproject.dto.BeneficiarioFila;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -11,6 +12,28 @@ import java.util.Optional;
 
 @Repository
 public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long> {
+
+    // Quién ve a quién: todo, los de una unidad o los de un apoderado
+    String VISIBLE = """
+             (:todo = true or b.unidad.id = :unidadId
+              or exists (select 1 from b.apoderados a where a.id = :apoderadoId))""";
+
+    @Query("""
+            select new com.test.alboradaproject.dto.BeneficiarioFila(b.id, b.nombre, un.nombre, b.activo,
+                (select count(c) from Deuda c where c.beneficiario = b and c.mesRef = :temporada
+                    and c.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
+                    and c.estado = 'PAGADO'),
+                (select sum(p.monto) from Deuda p where p.beneficiario = b and p.estado = 'PENDIENTE'))
+            from Beneficiario b join b.unidad un
+            where""" + VISIBLE + " order by b.nombre, b.id")
+    List<BeneficiarioFila> visibles(boolean todo, Long unidadId, Long apoderadoId, String temporada);
+
+    @Query("select count(b) > 0 from Beneficiario b where b.id = :id and" + VISIBLE)
+    boolean esVisible(Long id, boolean todo, Long unidadId, Long apoderadoId);
+
+    @Query("select b.id from Beneficiario b where b.activo = true and (:todo = true or b.unidad.id = :unidadId) order by b.id")
+    List<Long> idsActivosDe(boolean todo, Long unidadId);
+
     boolean existsByRut(String rut);
 
     // En orden, para que dos procesos simultáneos no se traben entre sí

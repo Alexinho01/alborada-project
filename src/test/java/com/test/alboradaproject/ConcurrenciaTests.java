@@ -4,6 +4,7 @@ import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Pago;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
+import com.test.alboradaproject.dto.CobroRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
@@ -385,6 +386,23 @@ class ConcurrenciaTests {
                 .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(pagosDe(usuario)).isEqualTo(1);
         assertThat(cuotasDe(id)).hasSize(3);
+    }
+
+    @Test
+    void elDobleEnvioDeUnCobroExtraordinarioCobraUnaVez() throws Exception {
+        Long id = inscribirEnMayo("99000075-1");
+        CobroRequest cobro = new CobroRequest("Campamento", BigDecimal.valueOf(15000), LocalDate.of(2026, 6, 1),
+                unidadRepo.findByNombre("Scouts").orElseThrow().getId(), null);
+        doAnswer(llamada -> {
+            Thread.sleep(500);
+            return llamada.callRealMethod();
+        }).when(registroService).registrar(any(), any(), endsWith("CREAR_COBRO"), any());
+
+        assertThat(aLaVez(() -> {
+            cobroService.cobrar(cobro, usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(deudasDe(id)).filteredOn(d -> d.getTipo() == Deuda.TipoDeuda.BENEFICIOS).hasSize(1);
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.test.alboradaproject.controllers;
 
 import com.test.alboradaproject.dto.*;
 import com.test.alboradaproject.services.CobroService;
+import com.test.alboradaproject.services.ConsultaService;
 import com.test.alboradaproject.services.ValorService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,6 +32,26 @@ public class CobroController {
     public ValorResponse guardarValor(@Valid @RequestBody ValorRequest datos,
                                       @AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return valorService.guardar(datos, sesion.id(), Sesion.rol(auth));
+    }
+
+    @Autowired
+    private ConsultaService consultaService;
+
+    @PostMapping("/cobros")
+    @ResponseStatus(HttpStatus.CREATED)
+    public CobroResponse cobrar(@Valid @RequestBody CobroRequest datos,
+                                @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return cobroService.cobrar(datos, sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/atrasados")
+    public List<AtrasadoResponse> atrasados(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return consultaService.atrasados(sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/credenciales")
+    public List<CredencialResponse> credenciales() {
+        return consultaService.credenciales();
     }
 
     @PostMapping("/credenciales")

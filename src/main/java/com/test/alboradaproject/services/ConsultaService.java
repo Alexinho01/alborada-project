@@ -1,0 +1,124 @@
+package com.test.alboradaproject.services;
+
+import com.test.alboradaproject.domain.entities.Unidad;
+import com.test.alboradaproject.dto.*;
+import com.test.alboradaproject.repositories.BeneficiarioRepository;
+import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.YearMonth;
+import java.util.*;
+import java.util.stream.Collectors;
+
+// Lo que cada rol puede ver
+@Service
+@Transactional(readOnly = true)
+public class ConsultaService {
+
+    // todo, la unidad del dirigente o los beneficiarios a cargo; con todo vacío no se ve nada
+    private record Alcance(boolean todo, Long unidadId, Long apoderadoId) {
+    }
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
+    private BeneficiarioRepository beneficiarioRepo;
+
+    @Autowired
+    private DeudaRepository deudaRepo;
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    public List<BeneficiarioResumenResponse> beneficiarios(Long operadorId, String rol) {
+        Alcance alcance = alcance(operadorId, rol);
+        boolean sinMontos = rol.equals("ROLE_ASISTENTE_UNIDAD");
+        return beneficiarioRepo.visibles(alcance.todo(), alcance.unidadId(), alcance.apoderadoId(), temporada())
+                .stream()
+                .map(b -> new BeneficiarioResumenResponse(b.id(), b.nombre(), b.unidad(), b.activo(),
+                        b.credencialesPagadas() > 0,
+                        sinMontos ? null : Objects.requireNonNullElse(b.deudaPendiente(), BigDecimal.ZERO)))
+                .toList();
+    }
+
+    public List<DeudaDetalleResponse> deudas(Long beneficiarioId, Long operadorId, String rol) {
+        if (rol.equals("ROLE_ASISTENTE_UNIDAD")) {
+            throw sinPermiso();
+        }
+        Alcance alcance = alcance(operadorId, rol);
+        if (!beneficiarioRepo.esVisible(beneficiarioId, alcance.todo(), alcance.unidadId(), alcance.apoderadoId())) {
+            // Solo quien ve todo puede saber que no existe
+            if (alcance.todo()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El beneficiario no existe");
+            }
+            throw sinPermiso();
+        }
+        LocalDate hoy = LocalDate.now(reloj);
+        return deudaRepo.deBeneficiario(beneficiarioId).stream()
+                .map(d -> DeudaDetalleResponse.de(d, hoy))
+                .toList();
+    }
+
+    public List<CredencialResponse> credenciales() {
+        return deudaRepo.credenciales(temporada());
+    }
+
+    public List<AtrasadoResponse> atrasados(Long operadorId, String rol) {
+        if (rol.equals("ROLE_ASISTENTE_UNIDAD") || rol.equals("ROLE_APODERADO")) {
+            throw sinPermiso();
+        }
+        Alcance alcance = alcance(operadorId, rol);
+        LocalDate hoy = LocalDate.now(reloj);
+        return deudaRepo.atrasadas(hoy, alcance.todo(), alcance.unidadId()).stream()
+                // Un beneficiario y un usuario pueden tener el mismo número
+                .collect(Collectors.groupingBy(d -> (d.beneficiarioId() != null ? "b" : "u") + d.personaId(),
+                        LinkedHashMap::new, Collectors.toList()))
+                .values().stream()
+                .map(filas -> atrasado(filas, hoy))
+                .sorted(Comparator.comparing(AtrasadoResponse::total).reversed()
+                        .thenComparing(AtrasadoResponse::nombre))
+                .toList();
+    }
+
+    private AtrasadoResponse atrasado(List<DeudaFila> filas, LocalDate hoy) {
+        DeudaFila primera = filas.getFirst();
+        return new AtrasadoResponse(primera.beneficiarioId(), primera.usuarioId(), primera.persona(), primera.unidad(),
+                filas.stream().map(DeudaFila::monto).reduce(BigDecimal.ZERO, BigDecimal::add),
+                filas.stream().map(d -> DeudaDetalleResponse.de(d, hoy)).toList());
+    }
+
+    // Vale el rol elegido en la sesión, no todos los que tenga la persona
+    private Alcance alcance(Long operadorId, String rol) {
+        return switch (rol) {
+            case "ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO" ->
+                    new Alcance(true, null, null);
+            case "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD" -> {
+                Unidad unidad = usuarioRepo.findById(operadorId).orElseThrow().getUnidad();
+                yield new Alcance(false, unidad == null ? null : unidad.getId(), null);
+            }
+            case "ROLE_APODERADO" -> new Alcance(false, null, operadorId);
+            default -> throw sinPermiso();
+        };
+    }
+
+    // La temporada vigente, o la recién terminada en febrero y marzo
+    private String temporada() {
+        LocalDate hoy = LocalDate.now(reloj);
+        int anio = hoy.getMonthValue() <= 3 ? hoy.getYear() - 1 : hoy.getYear();
+        return YearMonth.of(anio, Month.APRIL).toString();
+    }
+
+    private ResponseStatusException sinPermiso() {
+        return new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso sobre este beneficiario");
+    }
+}

@@ -31,7 +31,8 @@ public class SeguridadConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/sesion", "/api/contrasena").permitAll()
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers("/api/valores/**", "/api/credenciales/**", "/api/pagos/**")
+                        .requestMatchers("/api/valores/**", "/api/credenciales/**", "/api/pagos/**",
+                                "/api/cobros/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepo))

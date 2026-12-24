@@ -3,6 +3,7 @@ package com.test.alboradaproject.services;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Pago;
+import com.test.alboradaproject.dto.DeudaFila;
 import com.test.alboradaproject.dto.DeudaResponse;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.PagoResponse;
@@ -24,6 +25,7 @@ import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.YearMonth;
 import java.util.*;
+import java.util.stream.Collectors;
 
 @Service
 public class PagoService {
@@ -53,7 +55,11 @@ public class PagoService {
     private RegistroService registroService;
 
     public List<PagoResumenResponse> listar(int pagina) {
-        return pagoRepo.listar(PageRequest.of(pagina, 50));
+        List<PagoResumenResponse> pagos = pagoRepo.listar(PageRequest.of(pagina, 50));
+        // Las deudas de toda la página en una sola consulta
+        Map<Long, List<DeudaFila>> deudas = deudaRepo.dePagos(pagos.stream().map(PagoResumenResponse::id).toList())
+                .stream().collect(Collectors.groupingBy(DeudaFila::pagoId));
+        return pagos.stream().map(p -> deudas.containsKey(p.id()) ? p.con(deudas.get(p.id())) : p).toList();
     }
 
     // Si algo falla no queda nada, ni las cuotas que se crearon para adelantar

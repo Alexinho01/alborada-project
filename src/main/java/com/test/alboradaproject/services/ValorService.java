@@ -53,9 +53,7 @@ public class ValorService {
             throw error(HttpStatus.BAD_REQUEST, "Solo la cuota y la credencial tienen valor");
         }
         BigDecimal monto = datos.monto();
-        if (monto.signum() <= 0 || monto.stripTrailingZeros().scale() > 0 || monto.compareTo(MAXIMO) > 0) {
-            throw error(HttpStatus.BAD_REQUEST, "El monto debe ser un número entero mayor que 0");
-        }
+        validarMonto(monto);
         YearMonth mes = leerMes(datos.mes());
         if (!mes.isAfter(YearMonth.now(reloj))) {
             throw error(HttpStatus.BAD_REQUEST, "El mes debe ser posterior al actual, que ya se cobró");
@@ -75,6 +73,12 @@ public class ValorService {
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CAMBIAR_VALOR",
                 datos.tipo() + " desde " + mes + ": " + sinDecimales(anterior) + " a " + sinDecimales(monto));
         return ValorResponse.de(valor);
+    }
+
+    static void validarMonto(BigDecimal monto) {
+        if (monto.signum() <= 0 || monto.stripTrailingZeros().scale() > 0 || monto.compareTo(MAXIMO) > 0) {
+            throw error(HttpStatus.BAD_REQUEST, "El monto debe ser un número entero mayor que 0");
+        }
     }
 
     static YearMonth leerMes(String mes) {

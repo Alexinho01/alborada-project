@@ -1,9 +1,13 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.CobroRequest;
+import com.test.alboradaproject.dto.CobroResponse;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -11,10 +15,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Month;
 import java.time.YearMonth;
+import java.util.List;
 
 @Service
 public class CobroService {
@@ -30,6 +36,9 @@ public class CobroService {
 
     @Autowired
     private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private UnidadRepository unidadRepo;
 
     @Autowired
     private ValorService valorService;
@@ -107,6 +116,56 @@ public class CobroService {
         }
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "AGREGAR_CREDENCIAL",
                 "usuario " + usuarioId + ", temporada " + temporada.getYear());
+    }
+
+    // Un cobro extraordinario para los beneficiarios activos de una unidad o de todo el grupo
+    @Transactional
+    public CobroResponse cobrar(CobroRequest datos, Long operadorId, String rol) {
+        boolean todo = Boolean.TRUE.equals(datos.todoElGrupo());
+        if (todo == (datos.unidadId() != null)) {
+            throw error(HttpStatus.BAD_REQUEST, "Indica una unidad o todo el grupo, solo uno de los dos");
+        }
+        String motivo = datos.motivo().strip().replaceAll("\\s+", " ");
+        if (motivo.isEmpty() || motivo.length() > 200) {
+            throw error(HttpStatus.BAD_REQUEST, "El motivo es obligatorio, de hasta 200 caracteres");
+        }
+        ValorService.validarMonto(datos.monto());
+        if (datos.vence().isBefore(LocalDate.now(reloj))) {
+            throw error(HttpStatus.BAD_REQUEST, "El plazo no puede ser una fecha pasada");
+        }
+
+        // Antes de revisar repetidos, para que dos envíos simultáneos no cobren dos veces
+        if (todo) {
+            unidadRepo.findConBloqueoByOrderById();
+        } else {
+            unidadRepo.findConBloqueoById(datos.unidadId())
+                    .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "La unidad no existe"));
+        }
+        List<Long> ids = beneficiarioRepo.idsActivosDe(todo, datos.unidadId());
+        if (ids.isEmpty()) {
+            throw error(HttpStatus.CONFLICT, "No hay beneficiarios activos a quienes cobrar");
+        }
+        if (deudaRepo.existsByBeneficiarioIdInAndTipoAndVenceAndMotivoIgnoreCase(
+                ids, TipoDeuda.BENEFICIOS, datos.vence(), motivo)) {
+            throw error(HttpStatus.CONFLICT, "Ese cobro ya existe, con el mismo motivo y plazo");
+        }
+
+        for (Long id : ids) {
+            Deuda deuda = new Deuda();
+            deuda.setTipo(TipoDeuda.BENEFICIOS);
+            deuda.setMonto(datos.monto());
+            deuda.setEstado("PENDIENTE");
+            deuda.setMotivo(motivo);
+            deuda.setVence(datos.vence());
+            deuda.setBeneficiario(beneficiarioRepo.getReferenceById(id));
+            deudaRepo.save(deuda);
+        }
+
+        String destino = todo ? "todo el grupo" : "unidad " + datos.unidadId();
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CREAR_COBRO",
+                motivo + ", " + datos.monto().stripTrailingZeros().toPlainString() + ", " + destino
+                        + ", " + ids.size() + " deudas");
+        return new CobroResponse(ids.size(), datos.monto().multiply(BigDecimal.valueOf(ids.size())));
     }
 
     // La temporada va de abril a enero y se nombra por su abril; en febrero y marzo no hay
