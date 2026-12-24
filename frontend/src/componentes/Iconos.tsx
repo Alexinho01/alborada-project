@@ -1,0 +1,40 @@
+// Iconos de trazo de la maqueta aprobada
+const trazo = (dibujo: React.ReactNode) =>
+  function Icono(props: React.SVGProps<SVGSVGElement>) {
+    return (
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" {...props}>
+        {dibujo}
+      </svg>
+    )
+  }
+
+export const Casa = trazo(<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z" />)
+export const Peso = trazo(
+  <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M15 9c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .8-3 2.2 0 3 6 1.6 6 4.6 0 1.4-1.3 2.2-3 2.2-1.3 0-2.4-.5-3-1.5M12 6v12" />
+  </>,
+)
+export const Persona = trazo(
+  <>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 20c1-4 4-6 8-6s7 2 8 6" />
+  </>,
+)
+export const Grupo = trazo(
+  <>
+    <circle cx="9" cy="8" r="3" />
+    <path d="M3 19c.5-3 3-5 6-5s5.5 2 6 5M16 5a3 3 0 0 1 0 6M18 14c2 .7 3 2.5 3 5" />
+  </>,
+)
+export const Credencial = trazo(
+  <>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <circle cx="8.5" cy="11" r="2" />
+    <path d="M6 16c.5-1.5 4.5-1.5 5 0M14 10h4M14 14h4" />
+  </>,
+)
+export const Cambio = trazo(<path d="M4 8h14l-3-3M20 16H6l3 3" />)
+export const Puerta = trazo(<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />)
+export const Visto = trazo(<path d="m5 13 4 4L19 7" />)
+export const Exclamacion = trazo(<path d="M12 6v8M12 18v.01" />)

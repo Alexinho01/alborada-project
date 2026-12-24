@@ -11,6 +11,7 @@ export default function Unidad({ nombre, nota = '' }: { nombre: string; nota?: s
         style={{
           width: 'var(--spacing-3)',
           height: 'var(--spacing-3)',
+          flexShrink: 0,
           borderRadius: 'var(--radius-full)',
           backgroundColor: fondo,
           border: `var(--spacing-0-5) solid ${borde}`,

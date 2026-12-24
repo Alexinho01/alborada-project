@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router'
+import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { api, cuandoVenzaLaSesion, ErrorApi } from './api'
 import { Cargando, Fallo } from './componentes/Estados'
 import Marco from './componentes/Marco'
+import MarcoApoderado from './componentes/MarcoApoderado'
 import SinSesion from './componentes/SinSesion'
 import CrearContrasena from './pantallas/CrearContrasena'
 import Entrar from './pantallas/Entrar'
 import Inicio from './pantallas/Inicio'
-import MiCredencial from './pantallas/MiCredencial'
-import MisBeneficiarios from './pantallas/MisBeneficiarios'
+import InicioApoderado from './pantallas/InicioApoderado'
+import MiCredencial, { MiCredencialApoderado } from './pantallas/MiCredencial'
+import Pagos from './pantallas/Pagos'
+import Perfil from './pantallas/Perfil'
 import type { Sesion } from './tipos'
 
 export default function App() {
@@ -40,7 +43,7 @@ export default function App() {
     revisarSesion()
   }, [])
 
-  function protegida(pantalla: (s: Sesion) => React.ReactNode) {
+  function protegidas() {
     if (error && sesion === undefined) {
       return (
         <SinSesion titulo="Sin conexión">
@@ -57,19 +60,27 @@ export default function App() {
     }
     if (!sesion) return <Navigate to="/entrar" replace />
     // La llave hace que al cambiar de rol todo se cargue de nuevo
+    const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : Marco
     return (
-      <Marco key={sesion.rol} sesion={sesion} cambiar={setSesion}>
-        {pantalla(sesion)}
-      </Marco>
+      <Contenedor key={sesion.rol} sesion={sesion} cambiar={setSesion}>
+        <Outlet />
+      </Contenedor>
     )
   }
+
+  const apoderado = sesion?.rol === 'ROLE_APODERADO'
+  const soloApoderado = (pantalla: React.ReactNode) => (apoderado ? pantalla : <Navigate to="/" replace />)
 
   return (
     <Routes>
       <Route path="/entrar" element={sesion ? <Navigate to="/" replace /> : <Entrar vencida={vencida} revisarSesion={revisarSesion} />} />
       <Route path="/crear-contrasena" element={<CrearContrasena revisarSesion={revisarSesion} />} />
-      <Route path="/" element={protegida((s) => (s.rol === 'ROLE_APODERADO' ? <MisBeneficiarios /> : <Inicio sesion={s} />))} />
-      <Route path="/mi-credencial" element={protegida(() => <MiCredencial />)} />
+      <Route element={protegidas()}>
+        <Route path="/" element={apoderado ? <InicioApoderado /> : <>{sesion && <Inicio sesion={sesion} />}</>} />
+        <Route path="/pagos" element={soloApoderado(<Pagos />)} />
+        <Route path="/perfil" element={soloApoderado(<Perfil />)} />
+        <Route path="/mi-credencial" element={apoderado ? <MiCredencialApoderado /> : <MiCredencial />} />
+      </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )

@@ -1,0 +1,198 @@
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router'
+import { AppShell } from '@astryxdesign/core/AppShell'
+import { Button } from '@astryxdesign/core/Button'
+import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
+import { useMediaQuery } from '@astryxdesign/core/hooks'
+import { Icon } from '@astryxdesign/core/Icon'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
+import { Link } from '@astryxdesign/core/Link'
+import { SideNav, SideNavItem } from '@astryxdesign/core/SideNav'
+import { Text } from '@astryxdesign/core/Text'
+import { MediaTheme } from '@astryxdesign/core/theme'
+import { TopNav } from '@astryxdesign/core/TopNav'
+import { api } from '../api'
+import type { ConDeudas } from '../resumen'
+import insignia from '../tema/insignia.png'
+import type { Beneficiario, Deuda, Sesion } from '../tipos'
+import { useCarga } from '../useCarga'
+import { Casa, Persona, Peso } from './Iconos'
+
+// Si falla uno, falla todo: un total incompleto engaña
+async function pedirPersonas(): Promise<ConDeudas[]> {
+  const lista = await api<Beneficiario[]>('GET', '/api/beneficiarios')
+  return Promise.all(lista.map(async (b) => ({ ...b, deudas: await api<Deuda[]>('GET', `/api/beneficiarios/${b.id}/deudas`) })))
+}
+
+function useDatos(sesion: Sesion, cambiar: (sesion: Sesion | null) => void) {
+  const personas = useCarga(pedirPersonas)
+  const credencial = useCarga<Deuda[]>('/api/mis-deudas')
+  const [elegido, elegir] = useState<number | null>(null)
+  const unica = personas.datos?.length === 1 ? personas.datos[0] : undefined
+  const persona = unica ?? personas.datos?.find((p) => p.id === elegido)
+  return { sesion, cambiar, personas, credencial, persona, elegir, vistas: persona ? [persona] : (personas.datos ?? []) }
+}
+
+const Datos = createContext<ReturnType<typeof useDatos> | null>(null)
+export const useApoderado = () => useContext(Datos)!
+
+const paginas = [
+  { ruta: '/', nombre: 'Inicio', icono: Casa },
+  { ruta: '/pagos', nombre: 'Pagos', icono: Peso },
+  { ruta: '/perfil', nombre: 'Mi perfil', icono: Persona },
+]
+
+function Nombre({ titulo, detalle }: { titulo: string; detalle?: string }) {
+  return (
+    <VStack style={{ minWidth: 0, textAlign: 'start' }}>
+      <Text weight="bold" size="lg" maxLines={1} style={{ fontFamily: 'var(--font-family-heading)' }}>
+        {titulo}
+      </Text>
+      {detalle && (
+        <Text type="supporting" maxLines={1}>
+          {detalle}
+        </Text>
+      )}
+    </VStack>
+  )
+}
+
+function Selector({ datos }: { datos: ReturnType<typeof useDatos> }) {
+  const { personas, persona, elegir } = datos
+  const { pathname } = useLocation()
+  const lista = personas.datos
+  // En Mi perfil y Mi credencial no hay nada que filtrar
+  const filtra = pathname === '/' || pathname === '/pagos'
+  if (!filtra || !lista?.length) {
+    return (
+      <MediaTheme mode="dark">
+        <Nombre titulo="Alborada" />
+      </MediaTheme>
+    )
+  }
+
+  const titulo = persona?.nombre ?? 'Mis beneficiarios'
+  const detalle = persona?.unidad ?? 'Todos'
+  if (lista.length === 1) {
+    return (
+      <MediaTheme mode="dark">
+        <Nombre titulo={titulo} detalle={detalle} />
+      </MediaTheme>
+    )
+  }
+
+  return (
+    <DropdownMenu
+      renderTrigger={(props) => (
+        <MediaTheme mode="dark">
+          <Button {...props} variant="ghost" label={`${titulo}, ${detalle}. Elegir beneficiario`} endContent={<Icon icon="chevronDown" size="sm" />} style={{ minWidth: 0, maxWidth: '100%' }}>
+            <Nombre titulo={titulo} detalle={detalle} />
+          </Button>
+        </MediaTheme>
+      )}
+    >
+      <DropdownMenuRadioGroup label="Elegir beneficiario" value={String(persona?.id ?? 'todos')} onChange={(v) => elegir(v === 'todos' ? null : Number(v))}>
+        <DropdownMenuRadioItem value="todos" label="Todos mis beneficiarios" />
+        {lista.map((p) => (
+          <DropdownMenuRadioItem key={p.id} value={String(p.id)} label={p.nombre} description={p.unidad} />
+        ))}
+      </DropdownMenuRadioGroup>
+    </DropdownMenu>
+  )
+}
+
+function Barra({ actual }: { actual: string }) {
+  return (
+    <nav
+      aria-label="Menú"
+      style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        borderTop: 'var(--border-width) solid var(--color-border)',
+        backgroundColor: 'var(--color-background-surface)',
+        paddingTop: 'var(--spacing-2)',
+        paddingBottom: 'calc(var(--spacing-2) + env(safe-area-inset-bottom))',
+      }}
+    >
+      {paginas.map((p) => {
+        const aqui = p.ruta === actual
+        return (
+          <Link key={p.ruta} href={p.ruta} aria-current={aqui ? 'page' : undefined} color="inherit" display="block" style={{ justifyContent: 'center' }}>
+            <VStack gap={0.5} hAlign="center">
+              <span
+                style={{
+                  display: 'flex',
+                  padding: 'var(--spacing-1) var(--spacing-5)',
+                  borderRadius: 'var(--radius-full)',
+                  backgroundColor: aqui ? 'var(--color-accent-muted)' : undefined,
+                  color: aqui ? 'var(--color-text-accent)' : 'var(--color-text-secondary)',
+                }}
+              >
+                <Icon icon={p.icono} color="inherit" />
+              </span>
+              <Text type="supporting" weight={aqui ? 'bold' : undefined} color={aqui ? 'primary' : 'secondary'}>
+                {p.nombre}
+              </Text>
+            </VStack>
+          </Link>
+        )
+      })}
+    </nav>
+  )
+}
+
+interface Props {
+  sesion: Sesion
+  cambiar: (sesion: Sesion | null) => void
+  children: React.ReactNode
+}
+
+export default function MarcoApoderado({ sesion, cambiar, children }: Props) {
+  const datos = useDatos(sesion, cambiar)
+  const { pathname } = useLocation()
+  const ancha = useMediaQuery('(min-width: 768px)')
+  const inicio = useRef<HTMLDivElement>(null)
+  // Mi credencial se abre desde Mi perfil
+  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname
+
+  useEffect(() => {
+    inicio.current?.scrollIntoView({ block: 'end' })
+  }, [pathname])
+
+  return (
+    <Datos.Provider value={datos}>
+      <VStack height="100dvh">
+        <AppShell
+          contentPadding={0}
+          variant="section"
+          mobileNav={false}
+          style={{ flex: '1 1 0', minHeight: 0, height: 'auto' }}
+          topNav={
+            <TopNav
+              label="Beneficiario"
+              heading={
+                <HStack gap={2} align="center" style={{ minWidth: 0, maxWidth: 'calc(100vw - var(--spacing-8))' }}>
+                  <img src={insignia} alt="Alborada" width={48} height={40} style={{ flexShrink: 0 }} />
+                  <Selector datos={datos} />
+                </HStack>
+              }
+            />
+          }
+          sideNav={
+            ancha ? (
+              <SideNav>
+                {paginas.map((p) => (
+                  <SideNavItem key={p.ruta} label={p.nombre} icon={p.icono} href={p.ruta} isSelected={p.ruta === actual} />
+                ))}
+              </SideNav>
+            ) : undefined
+          }
+        >
+          <div ref={inicio} />
+          {children}
+        </AppShell>
+        {!ancha && <Barra actual={actual} />}
+      </VStack>
+    </Datos.Provider>
+  )
+}

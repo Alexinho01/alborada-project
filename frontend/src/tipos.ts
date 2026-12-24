@@ -1,6 +1,8 @@
 export interface Sesion {
   id: number
   nombre: string
+  correo: string | null
+  telefono: string | null
   rol: string
   roles: string[]
   unidad: string | null

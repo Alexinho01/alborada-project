@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useLocation, useNavigate } from 'react-router'
+import { useLocation } from 'react-router'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
@@ -13,9 +13,9 @@ import { SideNav, SideNavItem } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav'
-import { api, ErrorApi } from '../api'
 import insignia from '../tema/insignia.png'
 import { nombreRol, type Sesion } from '../tipos'
+import { useCuenta } from '../useCuenta'
 
 interface Props {
   sesion: Sesion
@@ -25,38 +25,15 @@ interface Props {
 
 export default function Marco({ sesion, cambiar, children }: Props) {
   const { pathname } = useLocation()
-  const irA = useNavigate()
-  const [error, setError] = useState('')
+  const { error, setError, cambiarRol, salir } = useCuenta(cambiar)
   const [menuAbierto, setMenuAbierto] = useState(false)
   // En celular no cabe el nombre en la barra: queda dentro del menú del rol
   const ancha = useMediaQuery('(min-width: 768px)')
 
   const paginas = [
-    { ruta: '/', nombre: sesion.rol === 'ROLE_APODERADO' ? 'Mis beneficiarios' : 'Inicio' },
+    { ruta: '/', nombre: 'Inicio' },
     { ruta: '/mi-credencial', nombre: 'Mi credencial' },
   ]
-
-  async function cambiarRol(rol: string) {
-    setError('')
-    try {
-      cambiar(await api<Sesion>('PUT', '/api/sesion/rol', { rol }))
-      irA('/')
-    } catch (e) {
-      setError((e as ErrorApi).message)
-    }
-  }
-
-  async function salir() {
-    setError('')
-    try {
-      await api('DELETE', '/api/sesion')
-    } catch (e) {
-      // Sin sesión ya estamos fuera; con cualquier otro error la sesión sigue abierta
-      if ((e as ErrorApi).status !== 401) return setError((e as ErrorApi).message)
-    }
-    cambiar(null)
-    irA('/entrar')
-  }
 
   const enlaces = paginas.map((p) => (
     <SideNavItem key={p.ruta} label={p.nombre} href={p.ruta} isSelected={pathname === p.ruta} onClick={() => setMenuAbierto(false)} />

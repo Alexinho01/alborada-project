@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, ErrorApi } from './api'
 
-export function useCarga<T>(ruta: string) {
+// pedir: una ruta, o una función definida fuera del componente
+export function useCarga<T>(pedir: string | (() => Promise<T>)) {
   const [datos, setDatos] = useState<T>()
   const [error, setError] = useState('')
   const [intento, setIntento] = useState(0)
@@ -9,13 +10,13 @@ export function useCarga<T>(ruta: string) {
   useEffect(() => {
     let vigente = true
     setError('')
-    api<T>('GET', ruta)
+    ;(typeof pedir === 'string' ? api<T>('GET', pedir) : pedir())
       .then((d) => vigente && setDatos(d))
       .catch((e: ErrorApi) => vigente && setError(e.message))
     return () => {
       vigente = false
     }
-  }, [ruta, intento])
+  }, [pedir, intento])
 
   return { datos, error, reintentar: () => setIntento((n) => n + 1) }
 }

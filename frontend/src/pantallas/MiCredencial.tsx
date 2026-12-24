@@ -1,14 +1,18 @@
+import { Button } from '@astryxdesign/core/Button'
 import { EmptyState } from '@astryxdesign/core/EmptyState'
+import { Icon } from '@astryxdesign/core/Icon'
+import { HStack } from '@astryxdesign/core/Layout'
 import { Cargando, Fallo } from '../componentes/Estados'
 import ListaDeudas from '../componentes/ListaDeudas'
+import { useApoderado } from '../componentes/MarcoApoderado'
 import Pagina from '../componentes/Pagina'
 import type { Deuda } from '../tipos'
 import { useCarga } from '../useCarga'
 
-export default function MiCredencial() {
-  const { datos, error, reintentar } = useCarga<Deuda[]>('/api/mis-deudas')
+function Vista({ datos, error, reintentar, children }: ReturnType<typeof useCarga<Deuda[]>> & { children?: React.ReactNode }) {
   return (
     <Pagina titulo="Mi credencial">
+      {children}
       {error ? (
         <Fallo mensaje={error} reintentar={reintentar} />
       ) : !datos ? (
@@ -19,5 +23,19 @@ export default function MiCredencial() {
         <ListaDeudas deudas={datos} />
       )}
     </Pagina>
+  )
+}
+
+export default function MiCredencial() {
+  return <Vista {...useCarga<Deuda[]>('/api/mis-deudas')} />
+}
+
+export function MiCredencialApoderado() {
+  return (
+    <Vista {...useApoderado().credencial}>
+      <HStack>
+        <Button variant="ghost" label="Volver a Mi perfil" icon={<Icon icon="chevronLeft" />} href="/perfil" />
+      </HStack>
+    </Vista>
   )
 }
