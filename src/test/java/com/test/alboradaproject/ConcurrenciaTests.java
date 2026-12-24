@@ -406,6 +406,46 @@ class ConcurrenciaTests {
     }
 
     @Test
+    void dosAnulacionesSimultaneasDelMismoPagoAnulanUnaVez() throws Exception {
+        Long id = inscribirEnMayo("99000076-K");
+        pagar(id, List.of(primeraCuota(id).getId()), null);
+        Long pago = pagoRepo.findAll().stream()
+                .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).findFirst().orElseThrow().getId();
+        demorarElPago();
+
+        assertThat(aLaVez(() -> {
+            pagoService.anular(pago, "Error", usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(registroRepo.findAll()).filteredOn(r -> r.getAccion().equals("ANULAR_PAGO")
+                && r.getUsuario().getId().equals(usuario.getId())).hasSize(1);
+    }
+
+    @Test
+    void laBaseRechazaUnaDeudaSinDeudorOConDos() {
+        Long id = inscribirEnMayo("99000077-8");
+        Deuda sinDeudor = extraordinaria();
+        Deuda conDos = extraordinaria();
+        conDos.setBeneficiario(beneficiarioRepo.findById(id).orElseThrow());
+        conDos.setUsuario(usuario);
+
+        for (Deuda deuda : List.of(sinDeudor, conDos)) {
+            assertThatThrownBy(() -> deudaRepo.saveAndFlush(deuda))
+                    .isInstanceOf(DataIntegrityViolationException.class)
+                    .hasMessageContaining("deudas_un_deudor");
+        }
+    }
+
+    private Deuda extraordinaria() {
+        Deuda deuda = new Deuda();
+        deuda.setTipo(Deuda.TipoDeuda.BENEFICIOS);
+        deuda.setMonto(BigDecimal.TEN);
+        deuda.setEstado("PENDIENTE");
+        deuda.setVence(LocalDate.of(2026, 6, 1));
+        return deuda;
+    }
+
+    @Test
     void pagarMientrasSeAnulaElMesAnteriorNoDejaUnHueco() throws Exception {
         Long id = inscribirEnMayo("99000074-3");
         Deuda primera = primeraCuota(id);

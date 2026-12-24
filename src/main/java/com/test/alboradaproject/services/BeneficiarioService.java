@@ -18,11 +18,15 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
 import java.time.LocalDate;
 import java.util.Locale;
 
 @Service
 public class BeneficiarioService {
+
+    @Autowired
+    private Clock reloj;
 
     @Autowired
     private BeneficiarioRepository beneficiarioRepo;
@@ -63,7 +67,7 @@ public class BeneficiarioService {
         if (datos.fechaNacimiento() == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento es obligatoria");
         }
-        if (datos.fechaNacimiento().isAfter(LocalDate.now())) {
+        if (datos.fechaNacimiento().isAfter(LocalDate.now(reloj))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento no puede ser futura");
         }
         String rut = normalizarRut(datos.rut());

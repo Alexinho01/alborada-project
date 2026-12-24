@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -221,6 +222,26 @@ class CobroTests {
                 .extracting(RegistroCambio::getDetalle)
                 .containsExactlyInAnyOrder("CUOTA_MENSUAL desde 2027-04: 7000 a 8000",
                         "CUOTA_MENSUAL desde 2027-04: 8000 a 8500");
+    }
+
+    @Test
+    void laCredencialSoloCambiaDeValorEnAbril() throws Exception {
+        reloj.fijar("2027-08-10");
+        MockHttpSession sesion = entrar(admin);
+
+        guardar(sesion, "REGISTRO", "16000", "2027-09").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La credencial cambia de valor en abril"));
+        guardar(sesion, "REGISTRO", "16000", "2028-04").andExpect(status().isOk());
+    }
+
+    @Test
+    void elRegistroDeCambiosUsaLaHoraDeChile() throws Exception {
+        reloj.fijar("2026-05-10");
+        entrar(admin);
+
+        assertThat(registroRepo.findAll()).filteredOn(r -> r.getAccion().equals("ENTRAR"))
+                .extracting(RegistroCambio::getFecha)
+                .containsExactly(LocalDateTime.parse("2026-05-10T12:00"));
     }
 
     @Test

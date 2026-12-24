@@ -10,11 +10,15 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.util.List;
 
 @Service
 public class RegistroService {
+
+    @Autowired
+    private Clock reloj;
 
     @Autowired
     private RegistroCambioRepository registroRepo;
@@ -27,7 +31,7 @@ public class RegistroService {
         RegistroCambio registro = new RegistroCambio();
         registro.setUsuario(usuario);
         registro.setRol(rol);
-        registro.setFecha(LocalDateTime.now());
+        registro.setFecha(LocalDateTime.now(reloj));
         registro.setAccion(accion);
         registro.setDetalle(detalle);
         registroRepo.save(registro);

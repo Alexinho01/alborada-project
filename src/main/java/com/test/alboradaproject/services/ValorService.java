@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.DateTimeException;
+import java.time.Month;
 import java.time.YearMonth;
 import java.util.List;
 
@@ -57,6 +58,11 @@ public class ValorService {
         YearMonth mes = leerMes(datos.mes());
         if (!mes.isAfter(YearMonth.now(reloj))) {
             throw error(HttpStatus.BAD_REQUEST, "El mes debe ser posterior al actual, que ya se cobró");
+        }
+
+        // Cada temporada toma el valor de su abril: otro mes no se usaría hasta el año siguiente
+        if (datos.tipo() == TipoDeuda.REGISTRO && mes.getMonth() != Month.APRIL) {
+            throw error(HttpStatus.BAD_REQUEST, "La credencial cambia de valor en abril");
         }
 
         BigDecimal anterior = vigente(datos.tipo(), mes);
