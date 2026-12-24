@@ -122,7 +122,7 @@ public class BeneficiarioService {
                 ? usuarioService.enlazar(apoderado, operadorId, rol)
                 : new EnlaceResponse(null, null);
         return BeneficiarioResponse.de(guardado, new ApoderadoResponse(
-                apoderado.getNombre(), cuenta.nueva(), enlace.enlace(), enlace.whatsapp()));
+                apoderado.getId(), apoderado.getNombre(), cuenta.nueva(), enlace.enlace(), enlace.whatsapp()));
     }
 
     // Devuelve 12345678-5, o null si el formato o el dígito verificador (módulo 11) no calzan

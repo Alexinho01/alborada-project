@@ -19,5 +19,8 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Usuario> findConBloqueoByTelefono(String telefono);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<Usuario> findConBloqueoById(Long id);
+
     boolean existsByRolesNombre(String nombre);
 }

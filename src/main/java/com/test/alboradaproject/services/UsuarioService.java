@@ -95,7 +95,7 @@ public class UsuarioService {
 
     @Transactional
     public EnlaceResponse crearEnlace(Long usuarioId, Long adminId, String rol) {
-        Usuario usuario = usuarioRepo.findById(usuarioId)
+        Usuario usuario = usuarioRepo.findConBloqueoById(usuarioId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
         return enlazar(usuario, adminId, rol);
     }

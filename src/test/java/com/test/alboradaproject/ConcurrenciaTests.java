@@ -5,7 +5,9 @@ import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.repositories.*;
+import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.BeneficiarioService;
+import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
 import com.test.alboradaproject.services.UsuarioService;
 import org.junit.jupiter.api.AfterEach;
@@ -32,6 +34,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
 
@@ -44,6 +48,12 @@ class ConcurrenciaTests {
 
     @Autowired
     private BeneficiarioService beneficiarioService;
+
+    @Autowired
+    private ApoderadoService apoderadoService;
+
+    @MockitoSpyBean
+    private RegistroService registroService;
 
     @Autowired
     private EnlaceService enlaceService;
@@ -106,7 +116,8 @@ class ConcurrenciaTests {
     // La cuenta de la prueba y las que la prueba creó
     private List<Long> nuevos() {
         return usuarioRepo.findAll().stream()
-                .filter(u -> u.getId().equals(usuario.getId()) || "+56900000078".equals(u.getTelefono()))
+                .filter(u -> u.getId().equals(usuario.getId()) || "+56900000078".equals(u.getTelefono())
+                        || "+56900000077".equals(u.getTelefono()))
                 .map(Usuario::getId).toList();
     }
 
@@ -178,6 +189,52 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(usuarioRepo.findAll()).filteredOn(u -> "+56900000078".equals(u.getTelefono())).hasSize(1);
+    }
+
+    @Test
+    void dosAltasSimultaneasDejanComoMaximoDosApoderados() throws Exception {
+        Long id = beneficiarioService.inscribirNuevo(inscripcion("99000014-K", usuario.getEmail(), null),
+                usuario.getId(), "ROLE_ADMIN").id();
+        demorarElRegistro();
+        String[] telefonos = {"900000077", "900000078"};
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            apoderadoService.agregar(id, new ApoderadoRequest("Prueba", null, telefonos[turno.getAndIncrement()]),
+                    usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(apoderados(id)).hasSize(2);
+    }
+
+    @Test
+    void dosBajasSimultaneasDejanUnApoderado() throws Exception {
+        Long id = beneficiarioService.inscribirNuevo(inscripcion("99000015-8", usuario.getEmail(), null),
+                usuario.getId(), "ROLE_ADMIN").id();
+        Long otro = apoderadoService.agregar(id, new ApoderadoRequest("Prueba", null, "900000078"),
+                usuario.getId(), "ROLE_ADMIN").id();
+        demorarElRegistro();
+        Long[] quitados = {usuario.getId(), otro};
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            apoderadoService.quitar(id, quitados[turno.getAndIncrement()], usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(apoderados(id)).hasSize(1);
+    }
+
+    // Alarga la transacción después de contar apoderados, para que las dos se crucen
+    private void demorarElRegistro() {
+        doAnswer(llamada -> {
+            Thread.sleep(500);
+            return llamada.callRealMethod();
+        }).when(registroService).registrar(any(), any(), endsWith("_APODERADO"), any());
+    }
+
+    private List<Long> apoderados(Long beneficiarioId) {
+        return new TransactionTemplate(transacciones).execute(t -> beneficiarioRepo.findById(beneficiarioId)
+                .orElseThrow().getApoderados().stream().map(Usuario::getId).toList());
     }
 
     private InscripcionRequest inscripcion(String rut, String correo, String telefono) {

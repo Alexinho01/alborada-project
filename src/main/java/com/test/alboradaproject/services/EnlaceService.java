@@ -3,7 +3,7 @@ package com.test.alboradaproject.services;
 import com.test.alboradaproject.domain.entities.EnlaceAcceso;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.repositories.EnlaceAccesoRepository;
-import org.hibernate.Hibernate;
+import com.test.alboradaproject.repositories.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -26,6 +26,9 @@ public class EnlaceService {
 
     @Autowired
     private EnlaceAccesoRepository enlaceRepo;
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
 
     @Value("${app.url}")
     private String url;
@@ -51,13 +54,19 @@ public class EnlaceService {
 
     @Transactional
     public Usuario usar(String codigo) {
-        EnlaceAcceso enlace = enlaceRepo.findByCodigo(hash(codigo))
+        String hash = hash(codigo);
+        // Primero el usuario y después el enlace, igual que al generarlo: al revés se traban entre sí
+        Usuario usuario = usuarioRepo.findConBloqueoById(enlaceRepo.findUsuarioId(hash).orElseThrow(this::noSirve))
+                .orElseThrow(this::noSirve);
+        EnlaceAcceso enlace = enlaceRepo.findByCodigo(hash)
                 .filter(e -> !e.isUsado() && e.getVence().isAfter(LocalDateTime.now()))
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                        "El enlace no es válido o ya venció"));
+                .orElseThrow(this::noSirve);
         enlace.setUsado(true);
-        // Quien llama puede no tener transacción: se carga antes de devolverlo
-        return (Usuario) Hibernate.unproxy(enlace.getUsuario());
+        return usuario;
+    }
+
+    private ResponseStatusException noSirve() {
+        return new ResponseStatusException(HttpStatus.BAD_REQUEST, "El enlace no es válido o ya venció");
     }
 
     private String hash(String codigo) {
