@@ -33,6 +33,8 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -49,6 +51,8 @@ class ConsultaTests {
     private static final String CLAVE = "clave-de-prueba";
     private static final String[] VEN_TODO = {"ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO",
             "ROLE_ASISTENTE_GRUPO"};
+    private static final String[] TODOS = {"ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO",
+            "ROLE_ASISTENTE_GRUPO", "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD", "ROLE_APODERADO"};
     private static final String APODERADO = "900000031";
 
     @Autowired
@@ -357,6 +361,68 @@ class ConsultaTests {
         mvc.perform(get("/api/mis-deudas").session(entrar(dirigente, dirigente.getEmail())))
                 .andExpect(jsonPath("$[0].estado").value("VENCIDA"))
                 .andExpect(jsonPath("$[0].atrasada").value(false));
+    }
+
+    @Test
+    void lasUnidadesSalenEnElOrdenDelGrupo() throws Exception {
+        for (String rol : TODOS) {
+            mvc.perform(get("/api/unidades").session(como(rol)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].nombre").value(contains(
+                            "Golondrinas", "Lobatos", "Guías", "Scouts", "Pioneros", "Caminantes")))
+                    .andExpect(jsonPath("$[0].id").value(unidad("Golondrinas")));
+        }
+        mvc.perform(get("/api/unidades").session(new MockHttpSession())).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void elDetalleDelBeneficiarioSigueElAlcanceDeCadaRol() throws Exception {
+        long scout = inscribir("99000090-5", "Scouts");
+        long lobato = inscribir("99000091-3", "Lobatos", "900000032");
+        List<MockHttpSession> conDatos = List.of(como("ROLE_ADMIN"), como("ROLE_RESPONSABLE_GRUPO"),
+                como("ROLE_ASISTENTE_GRUPO"), comoDirigente("ROLE_RESPONSABLE_UNIDAD", "Scouts"),
+                comoDirigente("ROLE_ASISTENTE_UNIDAD", "Scouts"), entrar(cuenta(APODERADO), APODERADO));
+        for (MockHttpSession sesion : conDatos) {
+            detalle(sesion, scout).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.nombre").value("Niño"))
+                    .andExpect(jsonPath("$.unidad.id").value(unidad("Scouts")))
+                    .andExpect(jsonPath("$.unidad.nombre").value("Scouts"))
+                    .andExpect(jsonPath("$.activo").value(true))
+                    .andExpect(jsonPath("$.credencialPagada").value(false))
+                    .andExpect(jsonPath("$.rut").value("99000090-5"))
+                    .andExpect(jsonPath("$.fechaNacimiento").value("2015-03-02"))
+                    .andExpect(jsonPath("$.apoderados.length()").value(1))
+                    .andExpect(jsonPath("$.apoderados[0].nombre").value("Prueba"));
+            assertThat(texto(detalle(sesion, scout))).doesNotContain(APODERADO, "@", "correo", "email", "telefono");
+        }
+
+        MockHttpSession tesorero = como("ROLE_TESORERO");
+        pagar(tesorero, scout, deudas(scout).stream().filter(d -> d.getTipo() == Deuda.TipoDeuda.REGISTRO)
+                .findFirst().orElseThrow().getId()).andExpect(status().isCreated());
+        detalle(tesorero, scout).andExpect(status().isOk())
+                .andExpect(jsonPath("$.credencialPagada").value(true))
+                .andExpect(jsonPath("$.rut").value(nullValue()))
+                .andExpect(jsonPath("$.fechaNacimiento").value(nullValue()))
+                .andExpect(jsonPath("$.direccion").value(nullValue()))
+                .andExpect(jsonPath("$.apoderados[0].nombre").value("Prueba"));
+        assertThat(texto(detalle(tesorero, scout))).doesNotContain("99000090", APODERADO);
+
+        // Cambiando el id: igual para uno ajeno que para uno que no existe
+        for (MockHttpSession sesion : conDatos.subList(3, 6)) {
+            for (long otro : new long[]{lobato, -1}) {
+                detalle(sesion, otro).andExpect(status().isForbidden())
+                        .andExpect(jsonPath("$.detail").value("No tienes permiso sobre este beneficiario"));
+            }
+        }
+        for (MockHttpSession sesion : List.of(conDatos.get(0), conDatos.get(1), tesorero)) {
+            detalle(sesion, lobato).andExpect(status().isOk());
+            detalle(sesion, -1).andExpect(status().isNotFound());
+        }
+        detalle(new MockHttpSession(), scout).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions detalle(MockHttpSession sesion, long id) throws Exception {
+        return mvc.perform(get("/api/beneficiarios/" + id).session(sesion));
     }
 
     @Test

@@ -96,6 +96,7 @@ public class ValorService {
     // El monto se repite para no confirmar una propuesta que cambió mientras tanto
     @Transactional
     public ValorResponse confirmarCredencial(Long valorId, BigDecimal monto, Long operadorId, String rol) {
+        valorRepo.bloquearValores();
         Valor valor = valorRepo.findConBloqueoById(valorId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El valor no existe"));
         if (!valor.pendiente()) {
@@ -143,6 +144,7 @@ public class ValorService {
 
     @Transactional
     public ValorResponse guardar(ValorRequest datos, Long operadorId, String rol) {
+        valorRepo.bloquearValores();
         if (datos.tipo() == TipoDeuda.BENEFICIOS) {
             throw error(HttpStatus.BAD_REQUEST, "Solo la cuota y la credencial tienen valor");
         }

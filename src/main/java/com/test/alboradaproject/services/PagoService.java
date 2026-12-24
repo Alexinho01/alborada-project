@@ -12,6 +12,7 @@ import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.PagoRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.repositories.ValorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -56,6 +57,9 @@ public class PagoService {
     private ValorService valorService;
 
     @Autowired
+    private ValorRepository valorRepo;
+
+    @Autowired
     private RegistroService registroService;
 
     public List<PagoResumenResponse> listar(int pagina) {
@@ -82,6 +86,10 @@ public class PagoService {
             throw error(HttpStatus.BAD_REQUEST, "Hay una deuda repetida");
         }
 
+        // Adelantar crea cuotas con el valor vigente
+        if (datos.adelantarHasta() != null) {
+            valorRepo.bloquearValores();
+        }
         // La persona se bloquea antes de leer sus deudas, para que no se paguen dos veces
         boolean activo = bloquear(beneficiarioId, usuarioId);
 
@@ -134,6 +142,7 @@ public class PagoService {
 
     @Transactional
     public void anular(Long pagoId, String motivo, Long operadorId, String rol) {
+        valorRepo.bloquearValores();
         // Un pago anulado o inexistente no tiene deudas, así que no hay a quién bloquear
         Long beneficiarioId = deudaRepo.beneficiarioDelPago(pagoId).orElse(null);
         Long usuarioId = deudaRepo.usuarioDelPago(pagoId).orElse(null);

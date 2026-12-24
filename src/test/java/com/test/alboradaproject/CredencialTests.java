@@ -165,6 +165,21 @@ class CredencialTests {
     }
 
     @Test
+    void enEneroSeCorrigeSinTocarElAbrilYaGuardado() throws Exception {
+        reloj.fijar("2027-01-10");
+        long id = inscribir("99000093-K", "Scouts");
+        enviar(como("ROLE_TESORERO"), "/api/valores",
+                "{\"tipo\": \"REGISTRO\", \"monto\": 17000, \"mes\": \"2027-04\"}").andExpect(status().isOk());
+
+        corregir("16000");
+        assertThat(montoDe(id)).isEqualTo(16000);
+
+        reloj.fijar("2027-04-01");
+        cobroService.crearPendientes();
+        assertThat(deudaDe(id, "2027-04")).isEqualTo(17000);
+    }
+
+    @Test
     void alAnularElPagoLaCredencialTomaElValorCorregido() throws Exception {
         long id = inscribir("99000093-K", "Scouts");
         pagar(id, credencialDe(id, "2026-04")).andExpect(status().isCreated());

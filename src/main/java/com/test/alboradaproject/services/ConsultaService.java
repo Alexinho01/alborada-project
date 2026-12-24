@@ -1,13 +1,17 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Unidad;
+import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.*;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -42,6 +46,9 @@ public class ConsultaService {
     @Autowired
     private UsuarioRepository usuarioRepo;
 
+    @Autowired
+    private UnidadRepository unidadRepo;
+
     public List<BeneficiarioResumenResponse> beneficiarios(Long operadorId, String rol) {
         Alcance alcance = alcance(operadorId, rol);
         boolean sinMontos = rol.equals("ROLE_ASISTENTE_UNIDAD");
@@ -54,18 +61,31 @@ public class ConsultaService {
                 .toList();
     }
 
+    public List<UnidadResponse> unidades() {
+        return unidadRepo.findAll(Sort.by("id")).stream().map(UnidadResponse::de).toList();
+    }
+
+    public BeneficiarioDetalleResponse beneficiario(Long id, Long operadorId, String rol) {
+        exigirVisible(id, operadorId, rol);
+        Beneficiario b = beneficiarioRepo.findById(id).orElseThrow();
+        boolean pagada = deudaRepo.existsByBeneficiarioIdAndTipoAndMesRefAndEstado(
+                id, TipoDeuda.REGISTRO, temporada(), "PAGADO");
+        // El tesorero ve a todos, pero no sus datos personales
+        boolean sinDatos = rol.equals("ROLE_TESORERO");
+        List<BeneficiarioDetalleResponse.Apoderado> apoderados = b.getApoderados().stream()
+                .sorted(Comparator.comparing(Usuario::getId))
+                .map(a -> new BeneficiarioDetalleResponse.Apoderado(a.getId(), a.getNombre()))
+                .toList();
+        return new BeneficiarioDetalleResponse(b.getId(), b.getNombre(), UnidadResponse.de(b.getUnidad()),
+                b.isActivo(), pagada, sinDatos ? null : b.getRut(), sinDatos ? null : b.getFechaNacimiento(),
+                sinDatos ? null : b.getDireccion(), apoderados);
+    }
+
     public List<DeudaDetalleResponse> deudas(Long beneficiarioId, Long operadorId, String rol) {
         if (rol.equals("ROLE_ASISTENTE_UNIDAD")) {
             throw sinPermiso();
         }
-        Alcance alcance = alcance(operadorId, rol);
-        if (!beneficiarioRepo.esVisible(beneficiarioId, alcance.todo(), alcance.unidadId(), alcance.apoderadoId())) {
-            // Solo quien ve todo puede saber que no existe
-            if (alcance.todo()) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El beneficiario no existe");
-            }
-            throw sinPermiso();
-        }
+        exigirVisible(beneficiarioId, operadorId, rol);
         LocalDate hoy = LocalDate.now(reloj);
         return deudaRepo.deBeneficiario(beneficiarioId).stream()
                 .map(d -> DeudaDetalleResponse.de(d, hoy))
@@ -109,6 +129,17 @@ public class ConsultaService {
         return new AtrasadoResponse(primera.beneficiarioId(), primera.beneficiario(), primera.unidad(),
                 filas.stream().map(DeudaFila::monto).reduce(BigDecimal.ZERO, BigDecimal::add),
                 filas.stream().map(d -> DeudaDetalleResponse.de(d, hoy)).toList());
+    }
+
+    private void exigirVisible(Long beneficiarioId, Long operadorId, String rol) {
+        Alcance alcance = alcance(operadorId, rol);
+        if (!beneficiarioRepo.esVisible(beneficiarioId, alcance.todo(), alcance.unidadId(), alcance.apoderadoId())) {
+            // Solo quien ve todo puede saber que no existe
+            if (alcance.todo()) {
+                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El beneficiario no existe");
+            }
+            throw sinPermiso();
+        }
     }
 
     // Vale el rol elegido en la sesión, no todos los que tenga la persona

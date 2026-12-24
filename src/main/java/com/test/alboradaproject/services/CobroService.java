@@ -13,6 +13,7 @@ import com.test.alboradaproject.repositories.CobroRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.repositories.ValorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -56,6 +57,9 @@ public class CobroService {
     private ValorService valorService;
 
     @Autowired
+    private ValorRepository valorRepo;
+
+    @Autowired
     private RegistroService registroService;
 
     // Hasta el día 15 se cobra el mes en curso; desde el 16, el siguiente
@@ -73,6 +77,7 @@ public class CobroService {
     // Se puede repetir: solo crea lo que falta
     @Transactional
     public void crearPendientes() {
+        valorRepo.bloquearValores();
         LocalDate hoy = LocalDate.now(reloj);
         YearMonth actual = YearMonth.from(hoy);
         YearMonth temporada = temporada(hoy);
@@ -114,6 +119,7 @@ public class CobroService {
 
     @Transactional
     public void agregarCredencial(Long usuarioId, Long operadorId, String rol) {
+        valorRepo.bloquearValores();
         Usuario usuario = usuarioRepo.findById(usuarioId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
         if (!usuario.isActivo()) {

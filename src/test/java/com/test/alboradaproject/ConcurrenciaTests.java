@@ -9,6 +9,7 @@ import com.test.alboradaproject.dto.CobroRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
+import com.test.alboradaproject.dto.ValorRequest;
 import com.test.alboradaproject.repositories.*;
 import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.BeneficiarioService;
@@ -42,6 +43,7 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -95,7 +97,7 @@ class ConcurrenciaTests {
     @Autowired
     private CobroRepository cobroRepo;
 
-    @Autowired
+    @MockitoSpyBean
     private ValorRepository valorRepo;
 
     @Autowired
@@ -137,7 +139,9 @@ class ConcurrenciaTests {
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             cobroRepo.deleteAll();
-            valorRepo.deleteAll(valorRepo.findAll().stream().filter(v -> v.getPropuestoPor() != null).toList());
+            // Todo menos los dos valores iniciales
+            valorRepo.deleteAll(valorRepo.findAll().stream()
+                    .filter(v -> v.getDesde().isAfter(LocalDate.of(2026, 1, 1))).toList());
             pagoRepo.deleteAll(pagoRepo.findAll().stream()
                     .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
             beneficiarioRepo.deleteAll(hijos);
@@ -180,6 +184,7 @@ class ConcurrenciaTests {
 
     @Test
     void dosInscripcionesSimultaneasConElMismoRutDanUnaYUnConflicto() throws Exception {
+        sinCandado();
         // Ambas creen que el RUT está libre, así decide la restricción de la base
         CyclicBarrier juntas = new CyclicBarrier(2);
         doAnswer(llamada -> {
@@ -214,6 +219,7 @@ class ConcurrenciaTests {
 
     @Test
     void dosInscripcionesSimultaneasConElMismoApoderadoNuevoNoCreanDosCuentas() throws Exception {
+        sinCandado();
         CyclicBarrier juntas = new CyclicBarrier(2);
         doAnswer(llamada -> {
             juntas.await(10, TimeUnit.SECONDS);
@@ -261,6 +267,11 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(apoderados(id)).hasSize(1);
+    }
+
+    // El candado de valores ya pone las inscripciones en fila; sin él se prueba que la base también las frena
+    private void sinCandado() {
+        doReturn(1).when(valorRepo).bloquearValores();
     }
 
     // Alarga la transacción después de contar apoderados, para que las dos se crucen
@@ -480,6 +491,90 @@ class ConcurrenciaTests {
     private Deuda credencialDe(Long beneficiarioId) {
         return deudasDe(beneficiarioId).stream().filter(d -> d.getTipo() == Deuda.TipoDeuda.REGISTRO)
                 .findFirst().orElseThrow();
+    }
+
+    @Test
+    void inscribirMientrasCambiaLaCuotaCobraElValorNuevo() throws Exception {
+        reloj.fijar("2026-05-20");
+        demorar("INSCRIBIR_BENEFICIARIO", "CAMBIAR_VALOR");
+        AtomicInteger turno = new AtomicInteger();
+        AtomicLong inscrito = new AtomicLong();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                valorService.guardar(new ValorRequest(Deuda.TipoDeuda.CUOTA_MENSUAL, BigDecimal.valueOf(8000),
+                        "2026-06"), usuario.getId(), "ROLE_ADMIN");
+            } else {
+                inscrito.set(beneficiarioService.inscribirNuevo(inscripcion("99000082-4", usuario.getEmail(), null),
+                        usuario.getId(), "ROLE_ADMIN").id());
+            }
+            return HttpStatus.OK;
+        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
+
+        assertThat(cuotasDe(inscrito.get())).extracting(d -> d.getMonto().intValue()).containsExactly(8000);
+    }
+
+    @Test
+    void inscribirMientrasSeConfirmaCobraLaCredencialNueva() throws Exception {
+        reloj.fijar("2026-05-10");
+        Long valor = proponerCredencial();
+        confirmar(valor, confirmador("900000077", "ROLE_TESORERO"), "ROLE_TESORERO");
+        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
+        demorar("INSCRIBIR_BENEFICIARIO", "CONFIRMAR_CREDENCIAL");
+        AtomicInteger turno = new AtomicInteger();
+        AtomicLong inscrito = new AtomicLong();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                confirmar(valor, responsable, "ROLE_RESPONSABLE_GRUPO");
+            } else {
+                inscrito.set(beneficiarioService.inscribirNuevo(inscripcion("99000083-2", usuario.getEmail(), null),
+                        usuario.getId(), "ROLE_ADMIN").id());
+            }
+            return HttpStatus.OK;
+        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
+
+        assertThat(credencialDe(inscrito.get()).getMonto().intValue()).isEqualTo(16000);
+    }
+
+    @Test
+    void proponerMientrasSeDaLaUltimaConfirmacionDejaPasarSoloUna() throws Exception {
+        reloj.fijar("2026-05-10");
+        Long valor = proponerCredencial();
+        confirmar(valor, confirmador("900000077", "ROLE_TESORERO"), "ROLE_TESORERO");
+        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
+        demorar("PROPONER_CREDENCIAL", "CONFIRMAR_CREDENCIAL");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                confirmar(valor, responsable, "ROLE_RESPONSABLE_GRUPO");
+            } else {
+                valorService.proponerCredencial(BigDecimal.valueOf(17000), usuario.getId(), "ROLE_ADMIN");
+            }
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+
+        // O rige lo confirmado, o queda pendiente lo nuevo sin confirmaciones
+        var guardado = valorRepo.findById(valor).orElseThrow();
+        assertThat(guardado.getMonto().intValue()).isEqualTo(guardado.pendiente() ? 17000 : 16000);
+        assertThat(guardado.getConfirmadoTesorero() == null).isEqualTo(guardado.pendiente());
+    }
+
+    @Test
+    void dosPropuestasALaVezDejanUna() throws Exception {
+        reloj.fijar("2026-05-10");
+        demorar("PROPONER_CREDENCIAL");
+
+        assertThat(aLaVez(() -> {
+            proponerCredencial();
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(valorRepo.findAll()).filteredOn(v -> v.getPropuestoPor() != null).hasSize(1);
+    }
+
+    private void confirmar(Long valor, Usuario quien, String rol) {
+        valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), quien.getId(), rol);
     }
 
     @Test

@@ -15,6 +15,11 @@ import java.util.Optional;
 
 @Repository
 public interface ValorRepository extends JpaRepository<Valor, Long> {
+    // Un solo candado hasta que termine la transacción, siempre antes que cualquier otro bloqueo: así nadie crea
+    // deudas con un valor que otro está cambiando
+    @Query(value = "select 1 from (select pg_advisory_xact_lock(1)) as candado", nativeQuery = true)
+    int bloquearValores();
+
     boolean existsByTipo(Deuda.TipoDeuda tipo);
 
     Optional<Valor> findByTipoAndDesde(Deuda.TipoDeuda tipo, LocalDate desde);

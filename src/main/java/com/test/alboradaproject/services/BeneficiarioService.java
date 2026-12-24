@@ -10,6 +10,7 @@ import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.repositories.ValorRepository;
 import com.test.alboradaproject.services.UsuarioService.CuentaApoderado;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -35,6 +36,9 @@ public class BeneficiarioService {
     private UnidadRepository unidadRepo;
 
     @Autowired
+    private ValorRepository valorRepo;
+
+    @Autowired
     private CobroService cobroService;
 
     @Autowired
@@ -48,6 +52,8 @@ public class BeneficiarioService {
 
     @Transactional
     public BeneficiarioResponse inscribirNuevo(InscripcionRequest datos, Long operadorId, String rol) {
+        // Antes de bloquear la cuenta del apoderado: este candado va siempre primero
+        valorRepo.bloquearValores();
 
         Long unidadId = datos.unidadId();
         // Antes de buscar cuentas: sin permiso no se puede saber quién tiene una

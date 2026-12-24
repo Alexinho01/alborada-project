@@ -2,6 +2,7 @@ package com.test.alboradaproject.controllers;
 
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.ApoderadoResponse;
+import com.test.alboradaproject.dto.BeneficiarioDetalleResponse;
 import com.test.alboradaproject.dto.BeneficiarioResponse;
 import com.test.alboradaproject.dto.BeneficiarioResumenResponse;
 import com.test.alboradaproject.dto.DeudaDetalleResponse;
@@ -35,6 +36,12 @@ public class BeneficiarioController {
     @GetMapping
     public List<BeneficiarioResumenResponse> listar(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return consultaService.beneficiarios(sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/{id}")
+    public BeneficiarioDetalleResponse ver(@PathVariable Long id,
+                                           @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return consultaService.beneficiario(id, sesion.id(), Sesion.rol(auth));
     }
 
     @GetMapping("/{id}/deudas")
