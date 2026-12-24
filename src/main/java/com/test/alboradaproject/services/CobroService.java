@@ -165,12 +165,23 @@ public class CobroService {
     // Un cobro extraordinario para los beneficiarios activos de una unidad o de todo el grupo
     @Transactional
     public CobroResponse cobrar(CobroRequest datos, Long operadorId, String rol) {
+        return crear(datos, null, null, operadorId, rol);
+    }
+
+    // Con valor y obligatorias es un beneficio; sin obligatorias no le queda nadie debiendo
+    @Transactional
+    public CobroResponse crear(CobroRequest datos, BigDecimal valorVenta, Integer obligatorias,
+                               Long operadorId, String rol) {
         boolean todo = Boolean.TRUE.equals(datos.todoElGrupo());
         if (todo == (datos.unidadId() != null)) {
             throw error(HttpStatus.BAD_REQUEST, "Indica una unidad o todo el grupo, solo uno de los dos");
         }
-        String motivo = limpiar(datos.motivo());
-        ValorService.validarMonto(datos.monto());
+        boolean beneficio = obligatorias != null;
+        boolean sinDeudas = beneficio && obligatorias == 0;
+        String motivo = limpiar(datos.motivo(), beneficio ? "El nombre" : "El motivo");
+        if (!sinDeudas) {
+            ValorService.validarMonto(datos.monto());
+        }
         exigirPlazoVigente(datos.vence());
 
         bloquearDestino(datos.unidadId());
@@ -178,7 +189,8 @@ public class CobroService {
         if (ids.isEmpty()) {
             throw error(HttpStatus.CONFLICT, "No hay beneficiarios activos a quienes cobrar");
         }
-        if (deudaRepo.hayCobroIgual(ids, datos.vence(), motivo, 0)) {
+        if (deudaRepo.hayCobroIgual(ids, datos.vence(), motivo, 0)
+                || cobroRepo.hayBeneficioSinDeudas(todo, datos.unidadId(), datos.vence(), motivo, 0)) {
             throw repetido();
         }
 
@@ -186,9 +198,12 @@ public class CobroService {
         cobro.setMotivo(motivo);
         cobro.setMonto(datos.monto());
         cobro.setVence(datos.vence());
+        cobro.setValorVenta(valorVenta);
+        cobro.setObligatorias(obligatorias);
         cobro.setUnidad(todo ? null : unidadRepo.getReferenceById(datos.unidadId()));
         cobroRepo.save(cobro);
-        for (Long id : ids) {
+        List<Long> deudores = sinDeudas ? List.of() : ids;
+        for (Long id : deudores) {
             Deuda deuda = new Deuda();
             deuda.setTipo(TipoDeuda.BENEFICIOS);
             deuda.setMonto(datos.monto());
@@ -201,20 +216,40 @@ public class CobroService {
         }
 
         String destino = todo ? "todo el grupo" : "unidad " + datos.unidadId();
-        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CREAR_COBRO",
-                "cobro " + cobro.getId() + ": " + motivo + ", " + sinDecimales(datos.monto()) + ", " + destino
-                        + ", " + ids.size() + " deudas");
-        return new CobroResponse(cobro.getId(), ids.size(),
-                datos.monto().multiply(BigDecimal.valueOf(ids.size())));
+        String venta = beneficio ? ", " + obligatorias + " obligatorias de " + sinDecimales(valorVenta) : "";
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol,
+                beneficio ? "CREAR_BENEFICIO" : "CREAR_COBRO",
+                "cobro " + cobro.getId() + ": " + motivo + ", " + sinDecimales(datos.monto()) + venta + ", " + destino
+                        + ", " + deudores.size() + " deudas");
+        return new CobroResponse(cobro.getId(), deudores.size(),
+                datos.monto().multiply(BigDecimal.valueOf(deudores.size())));
     }
 
     @Transactional
     public void editar(Long cobroId, CobroEdicionRequest datos, Long operadorId, String rol) {
-        String motivo = limpiar(datos.motivo());
-        ValorService.validarMonto(datos.monto());
+        exigirQueNoSeaBeneficio(cobroId);
+        corregir(cobroId, datos, operadorId, rol);
+    }
 
-        List<Deuda> deudas = bloquearDeudas(cobroId);
-        Cobro cobro = cobroRepo.findById(cobroId).orElseThrow();
+    @Transactional
+    public void corregir(Long cobroId, CobroEdicionRequest datos, Long operadorId, String rol) {
+        boolean beneficio = cobroRepo.esBeneficio(cobroId);
+        String motivo = limpiar(datos.motivo(), beneficio ? "El nombre" : "El motivo");
+
+        List<Deuda> deudas;
+        Cobro cobro;
+        // Un beneficio sin obligatorias tiene monto 0 y ninguna deuda
+        boolean sinDeudas = beneficio && cobroRepo.findById(cobroId).orElseThrow().getObligatorias() == 0;
+        if (sinDeudas) {
+            bloquearDestino(cobroRepo.unidadDe(cobroId).orElse(null));
+            cobro = cobroRepo.findConBloqueoById(cobroId)
+                    .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El cobro no existe"));
+            deudas = List.of();
+        } else {
+            ValorService.validarMonto(datos.monto());
+            deudas = bloquearDeudas(cobroId);
+            cobro = cobroRepo.findById(cobroId).orElseThrow();
+        }
         // Un plazo ya vencido se puede conservar al corregir lo demás
         if (!datos.vence().equals(cobro.getVence())) {
             exigirPlazoVigente(datos.vence());
@@ -223,8 +258,12 @@ public class CobroService {
         if (cambiaMonto && hayPagadas(deudas)) {
             throw error(HttpStatus.CONFLICT, "Primero anula los pagos de este cobro");
         }
-        List<Long> ids = deudas.stream().map(d -> d.getBeneficiario().getId()).toList();
-        if (deudaRepo.hayCobroIgual(ids, datos.vence(), motivo, cobroId)) {
+        Long unidadId = cobro.getUnidad() == null ? null : cobro.getUnidad().getId();
+        // Sin deudas propias, el repetido se busca entre quienes alcanza
+        List<Long> ids = sinDeudas ? beneficiarioRepo.idsActivosDe(unidadId == null, unidadId)
+                : deudas.stream().map(d -> d.getBeneficiario().getId()).toList();
+        if (deudaRepo.hayCobroIgual(ids, datos.vence(), motivo, cobroId)
+                || cobroRepo.hayBeneficioSinDeudas(unidadId == null, unidadId, datos.vence(), motivo, cobroId)) {
             throw repetido();
         }
 
@@ -239,25 +278,40 @@ public class CobroService {
                 deuda.setMonto(datos.monto());
             }
         }
-        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "EDITAR_COBRO",
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol,
+                beneficio ? "EDITAR_BENEFICIO" : "EDITAR_COBRO",
                 "cobro " + cobroId + ": " + antes + " -> " + motivo + ", " + sinDecimales(datos.monto()) + ", "
                         + datos.vence());
     }
 
     @Transactional
     public void anular(Long cobroId, String motivo, Long operadorId, String rol) {
+        exigirQueNoSeaBeneficio(cobroId);
+        anularCobro(cobroId, motivo, operadorId, rol);
+    }
+
+    @Transactional
+    public void anularCobro(Long cobroId, String motivo, Long operadorId, String rol) {
         List<Deuda> deudas = bloquearDeudas(cobroId);
         if (hayPagadas(deudas)) {
             throw error(HttpStatus.CONFLICT, "Primero anula los pagos de este cobro");
         }
         deudas.forEach(d -> d.setEstado("ANULADA"));
-        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "ANULAR_COBRO",
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol,
+                cobroRepo.esBeneficio(cobroId) ? "ANULAR_BENEFICIO" : "ANULAR_COBRO",
                 "cobro " + cobroId + ": " + motivo);
     }
 
-    // Unidades y después beneficiarios: con ellos bloqueados nadie paga estas deudas mientras se cambian
+    private void exigirQueNoSeaBeneficio(Long cobroId) {
+        if (cobroRepo.esBeneficio(cobroId)) {
+            throw error(HttpStatus.CONFLICT, "Ese cobro es un beneficio: corrígelo o anúlalo en Beneficios");
+        }
+    }
+
+    // Unidades, cobro y beneficiarios, en ese orden: con ellos bloqueados nadie paga estas deudas mientras se cambian
     private List<Deuda> bloquearDeudas(Long cobroId) {
         bloquearDestino(cobroRepo.unidadDe(cobroId).orElse(null));
+        cobroRepo.findConBloqueoById(cobroId);
         List<Long> ids = deudaRepo.beneficiariosDelCobro(cobroId);
         if (ids.isEmpty()) {
             throw error(HttpStatus.NOT_FOUND, "El cobro no existe");
@@ -284,10 +338,10 @@ public class CobroService {
         return deudas.stream().anyMatch(d -> d.getEstado().equals("PAGADO"));
     }
 
-    private String limpiar(String texto) {
+    private String limpiar(String texto, String campo) {
         String motivo = texto.strip().replaceAll("\\s+", " ");
         if (motivo.isEmpty() || motivo.length() > 200) {
-            throw error(HttpStatus.BAD_REQUEST, "El motivo es obligatorio, de hasta 200 caracteres");
+            throw error(HttpStatus.BAD_REQUEST, campo + " es obligatorio, de hasta 200 caracteres");
         }
         return motivo;
     }

@@ -1,9 +1,13 @@
 package com.test.alboradaproject;
 
 import com.test.alboradaproject.domain.entities.Deuda;
+import com.test.alboradaproject.domain.entities.Pago.Medio;
 import com.test.alboradaproject.domain.entities.Pago;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
+import com.test.alboradaproject.dto.VentaRequest;
+import com.test.alboradaproject.dto.SaldoRequest;
+import com.test.alboradaproject.dto.BeneficioRequest;
 import com.test.alboradaproject.dto.CobroEdicionRequest;
 import com.test.alboradaproject.dto.CobroRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
@@ -14,6 +18,8 @@ import com.test.alboradaproject.dto.ValorRequest;
 import com.test.alboradaproject.repositories.*;
 import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.BeneficiarioService;
+import com.test.alboradaproject.services.BeneficioService;
+import com.test.alboradaproject.services.SaldoService;
 import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
@@ -100,6 +106,15 @@ class ConcurrenciaTests {
     private CobroRepository cobroRepo;
 
     @Autowired
+    private MovimientoSaldoRepository movimientoRepo;
+
+    @Autowired
+    private SaldoService saldoService;
+
+    @Autowired
+    private BeneficioService beneficioService;
+
+    @Autowired
     private NoticiaRepository noticiaRepo;
 
     @Autowired
@@ -146,6 +161,7 @@ class ConcurrenciaTests {
                     .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
+            movimientoRepo.deleteAll();
             cobroRepo.deleteAll();
             noticiaRepo.deleteAll(noticiaRepo.findAll().stream()
                     .filter(n -> n.getAutor().getId().equals(usuario.getId())).toList());
@@ -514,6 +530,39 @@ class ConcurrenciaTests {
         })).containsExactly(HttpStatus.OK, HttpStatus.OK);
 
         assertThat(credencialDe(inscrito.get()).getMonto().intValue()).isEqualTo(16000);
+    }
+
+    @Test
+    void dosUsosALaVezNoDejanElSaldoBajoCero() throws Exception {
+        Long id = inscribirEnMayo("99000084-0");
+        saldoService.cargar(new SaldoRequest(id, BigDecimal.valueOf(14500), "Excel 2025"),
+                usuario.getId(), "ROLE_ADMIN");
+        List<Deuda> deudas = deudasDe(id);
+        demorar("_PAGO");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            Deuda deuda = deudas.get(turno.getAndIncrement());
+            pagoService.registrar(new PagoRequest(id, null, List.of(deuda.getId()), null, Medio.EFECTIVO,
+                    id, deuda.getMonto().min(BigDecimal.valueOf(14500))), usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(movimientoRepo.saldo(id).signum()).isNotNegative();
+    }
+
+    @Test
+    void laMismaVentaDosVecesALaVezSeAnotaUnaVez() throws Exception {
+        Long id = inscribirEnMayo("99000085-9");
+        Long rifa = beneficioService.crear(new BeneficioRequest("Rifa", BigDecimal.valueOf(2500), 2,
+                        LocalDate.of(2026, 6, 1), unidadRepo.findByNombre("Scouts").orElseThrow().getId(), null),
+                usuario.getId(), "ROLE_ADMIN").id();
+        demorar("ANOTAR_VENTA");
+
+        assertThat(aLaVez(() -> {
+            beneficioService.vender(rifa, new VentaRequest(id, 6, Medio.EFECTIVO), usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(movimientoRepo.saldo(id).intValue()).isEqualTo(10000);
     }
 
     @Test

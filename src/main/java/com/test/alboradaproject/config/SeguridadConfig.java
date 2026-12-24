@@ -34,7 +34,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/api/valores")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN", "ROLE_RESPONSABLE_GRUPO")
                         .requestMatchers("/api/valores/**", "/api/credenciales/**", "/api/pagos/**",
-                                "/api/cobros/**", "/api/planilla")
+                                "/api/cobros/**", "/api/planilla",
+                                "/api/beneficios/**", "/api/saldos/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepo))

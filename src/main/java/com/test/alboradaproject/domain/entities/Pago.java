@@ -13,7 +13,7 @@ import java.time.LocalDateTime;
 public class Pago {
 
     public enum Medio {
-        EFECTIVO, TRANSFERENCIA
+        EFECTIVO, TRANSFERENCIA, SALDO
     }
 
     @Id

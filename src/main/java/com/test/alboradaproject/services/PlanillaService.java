@@ -8,6 +8,7 @@ import com.test.alboradaproject.dto.PlanillaResponse.*;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.CobroRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.MovimientoSaldoRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -49,6 +50,9 @@ public class PlanillaService {
     @Autowired
     private UnidadRepository unidadRepo;
 
+    @Autowired
+    private MovimientoSaldoRepository movimientoRepo;
+
     public PlanillaResponse planilla(Integer pedido) {
         LocalDate hoy = LocalDate.now(reloj);
         int anio = pedido == null ? hoy.getYear() : pedido;
@@ -70,13 +74,19 @@ public class PlanillaService {
         Map<Long, BigDecimal> atrasados = deudaRepo.atrasadas(hoy, true, null).stream()
                 .collect(Collectors.toMap(DeudaFila::beneficiarioId, DeudaFila::monto, BigDecimal::add));
 
+        Map<Long, BigDecimal> saldos = movimientoRepo.saldos().stream()
+                .collect(Collectors.toMap(SaldoResponse::beneficiarioId, SaldoResponse::saldo));
+
         List<BeneficiarioFila> beneficiarios = beneficiarioRepo.paraPlanilla();
         List<Persona> personas = new ArrayList<>();
         for (BeneficiarioFila b : beneficiarios) {
-            // Un inactivo sigue mientras deba algo, aunque sea de otro año
-            if (b.activo() || deBeneficiarios.containsKey(b.id()) || atrasados.containsKey(b.id())) {
+            // Un inactivo sigue mientras deba algo, aunque sea de otro año, o tenga saldo
+            BigDecimal saldo = saldos.getOrDefault(b.id(), BigDecimal.ZERO);
+            if (b.activo() || deBeneficiarios.containsKey(b.id()) || atrasados.containsKey(b.id())
+                    || saldo.signum() > 0) {
                 personas.add(new Persona(b.id(), null, b.nombre(), b.unidad(), TipoPersona.BENEFICIARIO, b.activo(),
-                        atrasados.getOrDefault(b.id(), BigDecimal.ZERO), celdas(deBeneficiarios.get(b.id()), hoy)));
+                        atrasados.getOrDefault(b.id(), BigDecimal.ZERO), saldo,
+                        celdas(deBeneficiarios.get(b.id()), hoy)));
             }
         }
         usuarioRepo.cuentas(deUsuarios.keySet()).stream()
@@ -102,7 +112,8 @@ public class PlanillaService {
         boolean dirigente = deUnidad || roles.stream()
                 .anyMatch(r -> Set.of("ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO").contains(r.rol()));
         return new Persona(null, cuenta.id(), cuenta.nombre(), deUnidad ? cuenta.unidad() : null,
-                dirigente ? TipoPersona.DIRIGENTE : TipoPersona.APODERADO, cuenta.activo(), BigDecimal.ZERO, deudas);
+                dirigente ? TipoPersona.DIRIGENTE : TipoPersona.APODERADO, cuenta.activo(), BigDecimal.ZERO,
+                BigDecimal.ZERO, deudas);
     }
 
     private List<Celda> celdas(List<PlanillaFila> filas, LocalDate hoy) {

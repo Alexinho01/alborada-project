@@ -1,5 +1,6 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Pago;
@@ -8,8 +9,10 @@ import com.test.alboradaproject.dto.DeudaResponse;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.PagoResponse;
 import com.test.alboradaproject.dto.PagoResumenResponse;
+import com.test.alboradaproject.dto.SaldoUsado;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.MovimientoSaldoRepository;
 import com.test.alboradaproject.repositories.PagoRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import com.test.alboradaproject.repositories.ValorRepository;
@@ -26,6 +29,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.YearMonth;
+import java.time.format.TextStyle;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -62,13 +66,25 @@ public class PagoService {
     @Autowired
     private RegistroService registroService;
 
+    @Autowired
+    private SaldoService saldoService;
+
+    @Autowired
+    private MovimientoSaldoRepository movimientoRepo;
+
     public List<PagoResumenResponse> listar(int pagina, Pago.Medio medio) {
         List<Pago.Medio> medios = medio == null ? List.of(Pago.Medio.values()) : List.of(medio);
         List<PagoResumenResponse> pagos = pagoRepo.listar(medios, PageRequest.of(pagina, 50));
         // Las deudas de toda la página en una sola consulta
         Map<Long, List<DeudaFila>> deudas = deudaRepo.dePagos(pagos.stream().map(PagoResumenResponse::id).toList())
                 .stream().collect(Collectors.groupingBy(DeudaFila::pagoId));
-        return pagos.stream().map(p -> deudas.containsKey(p.id()) ? p.con(deudas.get(p.id())) : p).toList();
+        Map<Long, BigDecimal> usado = movimientoRepo.usados(pagos.stream().map(PagoResumenResponse::id).toList())
+                .stream().collect(Collectors.toMap(SaldoUsado::pagoId, SaldoUsado::monto));
+        return pagos.stream()
+                .map(p -> deudas.containsKey(p.id())
+                        ? p.con(deudas.get(p.id()), usado.getOrDefault(p.id(), BigDecimal.ZERO))
+                        : p)
+                .toList();
     }
 
     // Si algo falla no queda nada, ni las cuotas que se crearon para adelantar
@@ -87,10 +103,26 @@ public class PagoService {
             throw error(HttpStatus.BAD_REQUEST, "Hay una deuda repetida");
         }
 
+        Long duenio = datos.saldoDe();
+        BigDecimal saldoUsado = datos.saldoUsado();
+        if ((duenio == null) != (saldoUsado == null)) {
+            throw error(HttpStatus.BAD_REQUEST, "Para usar saldo indica de quién es y cuánto");
+        }
+        if (duenio != null) {
+            if (beneficiarioId == null) {
+                throw error(HttpStatus.BAD_REQUEST, "Solo un beneficiario paga con saldo");
+            }
+            ValorService.validarMonto(saldoUsado);
+        }
+        if (datos.medio() == Pago.Medio.SALDO) {
+            throw error(HttpStatus.BAD_REQUEST, "El medio es efectivo o transferencia");
+        }
+
         // Un pago no se cruza con un cambio de valor: adelantar crea cuotas y la credencial puede cambiar
         valorRepo.bloquearValores();
         // La persona se bloquea antes de leer sus deudas, para que no se paguen dos veces
-        boolean activo = bloquear(beneficiarioId, usuarioId);
+        boolean deHermano = duenio != null && !duenio.equals(beneficiarioId);
+        boolean activo = deHermano ? bloquearHermanos(beneficiarioId, duenio) : bloquear(beneficiarioId, usuarioId);
 
         List<Deuda> marcadas = beneficiarioId != null
                 ? deudaRepo.findByBeneficiarioIdAndIdIn(beneficiarioId, ids)
@@ -122,8 +154,16 @@ public class PagoService {
 
         Pago pago = new Pago();
         pago.setFecha(LocalDateTime.now(reloj));
-        pago.setMonto(aPagar.values().stream().map(Deuda::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add));
-        pago.setMedio(datos.medio());
+        BigDecimal total = aPagar.values().stream().map(Deuda::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add);
+        pago.setMonto(total);
+        if (saldoUsado != null && saldoUsado.compareTo(total) > 0) {
+            throw error(HttpStatus.CONFLICT, "El saldo usado es más que el total");
+        }
+        boolean todoConSaldo = saldoUsado != null && saldoUsado.compareTo(total) == 0;
+        if (!todoConSaldo && datos.medio() == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Indica si se paga en efectivo o por transferencia");
+        }
+        pago.setMedio(todoConSaldo ? Pago.Medio.SALDO : datos.medio());
         pago.setRegistradoPor(usuarioRepo.getReferenceById(operadorId));
         pagoRepo.save(pago);
         for (Deuda d : aPagar.values()) {
@@ -131,10 +171,20 @@ public class PagoService {
             d.setPago(pago);
         }
 
+        String conSaldo = "";
+        if (saldoUsado != null) {
+            // Sin el nombre del hermano: el otro apoderado puede no estar a cargo de él
+            saldoService.usar(duenio, saldoUsado,
+                    "Pagó " + describir(aPagar.values()) + (deHermano ? " de un hermano o hermana" : ""),
+                    pago, pago.getRegistradoPor());
+            conSaldo = ", saldo usado " + saldoUsado.stripTrailingZeros().toPlainString()
+                    + " del beneficiario " + duenio;
+        }
+
         String persona = beneficiarioId != null ? "beneficiario " + beneficiarioId : "usuario " + usuarioId;
         registroService.registrar(pago.getRegistradoPor(), rol, "REGISTRAR_PAGO",
                 "pago " + pago.getId() + ", " + persona + ", deudas " + aPagar.keySet()
-                        + ", total " + pago.getMonto().stripTrailingZeros().toPlainString());
+                        + ", total " + pago.getMonto().stripTrailingZeros().toPlainString() + conSaldo);
         return new PagoResponse(pago.getId(), pago.getFecha(), pago.getMonto(), pago.getMedio(),
                 aPagar.values().stream().map(DeudaResponse::de).toList());
     }
@@ -145,8 +195,15 @@ public class PagoService {
         // Un pago anulado o inexistente no tiene deudas, así que no hay a quién bloquear
         Long beneficiarioId = deudaRepo.beneficiarioDelPago(pagoId).orElse(null);
         Long usuarioId = deudaRepo.usuarioDelPago(pagoId).orElse(null);
-        if (beneficiarioId != null || usuarioId != null) {
-            bloquear(beneficiarioId, usuarioId);
+        // Además del que debía, los dueños del saldo que ese pago usó o creó, todos juntos por id
+        Set<Long> aBloquear = new TreeSet<>(movimientoRepo.beneficiariosDelPago(pagoId));
+        if (beneficiarioId != null) {
+            aBloquear.add(beneficiarioId);
+        }
+        if (usuarioId != null) {
+            bloquear(null, usuarioId);
+        } else {
+            beneficiarioRepo.findConBloqueoByIdInOrderById(aBloquear);
         }
 
         Pago pago = pagoRepo.findById(pagoId)
@@ -190,9 +247,42 @@ public class PagoService {
         pago.setAnuladoFecha(LocalDateTime.now(reloj));
         pago.setAnuladoMotivo(motivo);
 
+        saldoService.revertir(pago, pago.getAnuladoPor());
+
         // El pago ya no apunta a sus deudas: los ids quedan solo aquí
         registroService.registrar(pago.getAnuladoPor(), rol, "ANULAR_PAGO",
                 "pago " + pagoId + ", deudas " + deudas.stream().map(Deuda::getId).sorted().toList() + ": " + motivo);
+    }
+
+    // Para ligar un movimiento de saldo al pago recién creado
+    public Pago referencia(Long pagoId) {
+        return pagoRepo.getReferenceById(pagoId);
+    }
+
+    // Los dos en una sola consulta y por id; devuelve si el que paga está activo
+    private boolean bloquearHermanos(Long beneficiarioId, Long duenio) {
+        Beneficiario quienPaga = beneficiarioRepo.findConBloqueoByIdInOrderById(List.of(beneficiarioId, duenio))
+                .stream()
+                .filter(b -> b.getId().equals(beneficiarioId)).findFirst()
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El beneficiario no existe"));
+        // (*) Usar el saldo de un hermano lo decide el Consejo
+        if (!beneficiarioRepo.conSusHermanos(beneficiarioId).contains(duenio)) {
+            throw error(HttpStatus.CONFLICT, "Solo se usa su saldo o el de un hermano o hermana");
+        }
+        return quienPaga.isActivo();
+    }
+
+    // "la cuota de noviembre, la credencial y Campamento"
+    private String describir(Collection<Deuda> deudas) {
+        List<String> partes = deudas.stream().map(d -> switch (d.getTipo()) {
+            case CUOTA_MENSUAL -> "la cuota de " + YearMonth.parse(d.getMesRef()).getMonth()
+                    .getDisplayName(TextStyle.FULL, Locale.forLanguageTag("es"));
+            case REGISTRO -> "la credencial";
+            case BENEFICIOS -> d.getMotivo();
+        }).toList();
+        int ultima = partes.size() - 1;
+        return ultima == 0 ? partes.getFirst()
+                : String.join(", ", partes.subList(0, ultima)) + " y " + partes.get(ultima);
     }
 
     // Devuelve si la persona está activa

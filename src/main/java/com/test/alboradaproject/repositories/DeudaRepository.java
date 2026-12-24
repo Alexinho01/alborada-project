@@ -3,6 +3,7 @@ package com.test.alboradaproject.repositories;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.dto.CredencialResponse;
+import com.test.alboradaproject.dto.DeudaBeneficioFila;
 import com.test.alboradaproject.dto.DeudaFila;
 import com.test.alboradaproject.dto.PlanillaFila;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -150,6 +151,13 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
             order by d.vence, d.id""")
     List<DeudaFila> atrasadas(LocalDate hoy, boolean todo, Long unidadId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaBeneficioFila(
+                d.cobro.id, d.beneficiario.id, d.id, d.monto, d.estado, p.medio, p.fecha, p.id)
+            from Deuda d left join d.pago p
+            where d.cobro.id in :cobroIds""")
+    List<DeudaBeneficioFila> deBeneficios(Collection<Long> cobroIds);
 
     // Lo que muestra la planilla: las cuotas del año, la credencial de la temporada y esos cobros
     @Query("""

@@ -26,6 +26,12 @@ public class Cobro {
     @Column(nullable = false)
     private LocalDate vence;
 
+    // Solo un beneficio: lo que vale cada venta y cuántas son obligatorias. El monto es el producto
+    @Column(precision = 10, scale = 2)
+    private BigDecimal valorVenta;
+
+    private Integer obligatorias;
+
     // Sin unidad, el cobro es para todo el grupo
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unidad_id")

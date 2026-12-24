@@ -14,11 +14,12 @@ public record PlanillaResponse(int anio, List<Integer> anios, String temporada, 
     }
 
     // Un cobro extraordinario; sin unidad es para todo el grupo
-    public record Columna(Long id, String motivo, String unidad) {
+    public record Columna(Long id, String motivo, String unidad, boolean beneficio) {
     }
 
     public record Persona(Long beneficiarioId, Long usuarioId, String nombre, String unidad, TipoPersona tipo,
-                          boolean activo, BigDecimal atrasado, List<Celda> deudas) {
+                          boolean activo, BigDecimal atrasado, BigDecimal saldo,
+                          List<Celda> deudas) {
     }
 
     public record Celda(Long id, TipoDeuda tipo, String mes, Long cobroId, BigDecimal monto, String estado,
