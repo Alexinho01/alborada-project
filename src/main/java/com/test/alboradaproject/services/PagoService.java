@@ -1,0 +1,217 @@
+package com.test.alboradaproject.services;
+
+import com.test.alboradaproject.domain.entities.Deuda;
+import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
+import com.test.alboradaproject.domain.entities.Pago;
+import com.test.alboradaproject.dto.DeudaResponse;
+import com.test.alboradaproject.dto.PagoRequest;
+import com.test.alboradaproject.dto.PagoResponse;
+import com.test.alboradaproject.dto.PagoResumenResponse;
+import com.test.alboradaproject.repositories.BeneficiarioRepository;
+import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.PagoRepository;
+import com.test.alboradaproject.repositories.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDateTime;
+import java.time.Month;
+import java.time.YearMonth;
+import java.util.*;
+
+@Service
+public class PagoService {
+
+    private static final String PENDIENTE = "PENDIENTE";
+    private static final String PAGADO = "PAGADO";
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
+    private PagoRepository pagoRepo;
+
+    @Autowired
+    private DeudaRepository deudaRepo;
+
+    @Autowired
+    private BeneficiarioRepository beneficiarioRepo;
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private CobroService cobroService;
+
+    @Autowired
+    private RegistroService registroService;
+
+    public List<PagoResumenResponse> listar(int pagina) {
+        return pagoRepo.listar(PageRequest.of(pagina, 50));
+    }
+
+    // Si algo falla no queda nada, ni las cuotas que se crearon para adelantar
+    @Transactional
+    public PagoResponse registrar(PagoRequest datos, Long operadorId, String rol) {
+        Long beneficiarioId = datos.beneficiarioId();
+        Long usuarioId = datos.usuarioId();
+        List<Long> ids = datos.deudaIds() == null ? List.of() : datos.deudaIds();
+        if ((beneficiarioId == null) == (usuarioId == null)) {
+            throw error(HttpStatus.BAD_REQUEST, "Indica un beneficiario o un usuario");
+        }
+        if (ids.isEmpty() && datos.adelantarHasta() == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Marca al menos una deuda");
+        }
+        if (new HashSet<>(ids).size() < ids.size()) {
+            throw error(HttpStatus.BAD_REQUEST, "Hay una deuda repetida");
+        }
+
+        // La persona se bloquea antes de leer sus deudas, para que no se paguen dos veces
+        boolean activo = bloquear(beneficiarioId, usuarioId);
+
+        List<Deuda> marcadas = beneficiarioId != null
+                ? deudaRepo.findByBeneficiarioIdAndIdIn(beneficiarioId, ids)
+                : deudaRepo.findByUsuarioIdAndIdIn(usuarioId, ids);
+        if (marcadas.size() < ids.size()) {
+            throw error(HttpStatus.NOT_FOUND, "La deuda no existe");
+        }
+        if (marcadas.stream().anyMatch(d -> !d.getEstado().equals(PENDIENTE))) {
+            throw error(HttpStatus.CONFLICT, "Una de las deudas ya está pagada");
+        }
+        Map<Long, Deuda> aPagar = new TreeMap<>();
+        marcadas.forEach(d -> aPagar.put(d.getId(), d));
+        if (datos.adelantarHasta() != null) {
+            for (Deuda d : adelanto(beneficiarioId, activo, datos.adelantarHasta())) {
+                aPagar.put(d.getId(), d);
+            }
+        }
+        if (beneficiarioId != null) {
+            exigirOrden(beneficiarioId, aPagar);
+        }
+
+        Pago pago = new Pago();
+        pago.setFecha(LocalDateTime.now(reloj));
+        pago.setMonto(aPagar.values().stream().map(Deuda::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add));
+        pago.setMedio(datos.medio());
+        pago.setRegistradoPor(usuarioRepo.getReferenceById(operadorId));
+        pagoRepo.save(pago);
+        for (Deuda d : aPagar.values()) {
+            d.setEstado(PAGADO);
+            d.setPago(pago);
+        }
+
+        String persona = beneficiarioId != null ? "beneficiario " + beneficiarioId : "usuario " + usuarioId;
+        registroService.registrar(pago.getRegistradoPor(), rol, "REGISTRAR_PAGO",
+                "pago " + pago.getId() + ", " + persona + ", deudas " + aPagar.keySet()
+                        + ", total " + pago.getMonto().stripTrailingZeros().toPlainString());
+        return new PagoResponse(pago.getId(), pago.getFecha(), pago.getMonto(), pago.getMedio(),
+                aPagar.values().stream().map(DeudaResponse::de).toList());
+    }
+
+    @Transactional
+    public void anular(Long pagoId, String motivo, Long operadorId, String rol) {
+        // Un pago anulado o inexistente no tiene deudas, así que no hay a quién bloquear
+        Long beneficiarioId = deudaRepo.beneficiarioDelPago(pagoId).orElse(null);
+        Long usuarioId = deudaRepo.usuarioDelPago(pagoId).orElse(null);
+        if (beneficiarioId != null || usuarioId != null) {
+            bloquear(beneficiarioId, usuarioId);
+        }
+
+        Pago pago = pagoRepo.findById(pagoId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El pago no existe"));
+        if (pago.getAnuladoFecha() != null) {
+            throw error(HttpStatus.CONFLICT, "El pago ya está anulado");
+        }
+        List<Deuda> deudas = deudaRepo.findByPagoId(pagoId);
+        Optional<String> primerMes = deudas.stream()
+                .filter(d -> d.getTipo() == TipoDeuda.CUOTA_MENSUAL)
+                .map(Deuda::getMesRef)
+                .min(Comparator.naturalOrder());
+        if (beneficiarioId != null && primerMes.isPresent()
+                && deudaRepo.hayCuotaPosteriorPagadaConOtroPago(beneficiarioId, primerMes.get(), pagoId)) {
+            throw error(HttpStatus.CONFLICT, "Primero anula los pagos de las cuotas más nuevas");
+        }
+
+        for (Deuda d : deudas) {
+            d.setEstado(PENDIENTE);
+            d.setPago(null);
+        }
+        pago.setAnuladoPor(usuarioRepo.getReferenceById(operadorId));
+        pago.setAnuladoFecha(LocalDateTime.now(reloj));
+        pago.setAnuladoMotivo(motivo);
+
+        // El pago ya no apunta a sus deudas: los ids quedan solo aquí
+        registroService.registrar(pago.getAnuladoPor(), rol, "ANULAR_PAGO",
+                "pago " + pagoId + ", deudas " + deudas.stream().map(Deuda::getId).sorted().toList());
+    }
+
+    // Devuelve si la persona está activa
+    private boolean bloquear(Long beneficiarioId, Long usuarioId) {
+        if (beneficiarioId != null) {
+            return beneficiarioRepo.findConBloqueoById(beneficiarioId)
+                    .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El beneficiario no existe"))
+                    .isActivo();
+        }
+        return usuarioRepo.findConBloqueoById(usuarioId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"))
+                .isActivo();
+    }
+
+    // Las cuotas futuras hasta ese mes, creando las que falten
+    private List<Deuda> adelanto(Long beneficiarioId, boolean activo, String texto) {
+        if (beneficiarioId == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Solo un beneficiario tiene cuotas que adelantar");
+        }
+        if (!activo) {
+            throw error(HttpStatus.CONFLICT, "Un beneficiario inactivo no puede adelantar cuotas");
+        }
+        YearMonth hasta = ValorService.leerMes(texto);
+        YearMonth actual = YearMonth.now(reloj);
+        // El valor puede cambiar en abril, así que solo se adelanta hasta el próximo marzo
+        int anio = actual.getMonthValue() <= 3 ? actual.getYear() : actual.getYear() + 1;
+        YearMonth maximo = YearMonth.of(anio, Month.MARCH);
+        if (!hasta.isAfter(actual) || hasta.isAfter(maximo)) {
+            throw error(HttpStatus.BAD_REQUEST,
+                    "Se adelanta desde el mes siguiente y como máximo hasta " + maximo);
+        }
+        if (deudaRepo.existsByBeneficiarioIdAndTipoAndMesRefAndEstado(
+                beneficiarioId, TipoDeuda.CUOTA_MENSUAL, hasta.toString(), PAGADO)) {
+            throw error(HttpStatus.CONFLICT, "La cuota de " + hasta + " ya está pagada");
+        }
+
+        YearMonth primera = cobroService.crearCuotasHasta(beneficiarioId, hasta);
+        YearMonth siguiente = actual.plusMonths(1);
+        String desde = (primera.isBefore(siguiente) ? primera : siguiente).toString();
+        return deudaRepo.findByBeneficiarioIdAndEstado(beneficiarioId, PENDIENTE).stream()
+                .filter(d -> d.getTipo() == TipoDeuda.CUOTA_MENSUAL)
+                .filter(d -> d.getMesRef().compareTo(desde) >= 0 && d.getMesRef().compareTo(hasta.toString()) <= 0)
+                .sorted(Comparator.comparing(Deuda::getMesRef))
+                .toList();
+    }
+
+    // No se paga un mes si queda pendiente uno anterior que no viene en este pago
+    private void exigirOrden(Long beneficiarioId, Map<Long, Deuda> aPagar) {
+        String ultimo = aPagar.values().stream()
+                .filter(d -> d.getTipo() == TipoDeuda.CUOTA_MENSUAL)
+                .map(Deuda::getMesRef)
+                .max(Comparator.naturalOrder()).orElse("");
+        deudaRepo.findByBeneficiarioIdAndEstado(beneficiarioId, PENDIENTE).stream()
+                .filter(d -> d.getTipo() == TipoDeuda.CUOTA_MENSUAL && !aPagar.containsKey(d.getId()))
+                .map(Deuda::getMesRef)
+                .filter(mes -> mes.compareTo(ultimo) < 0)
+                .min(Comparator.naturalOrder())
+                .ifPresent(mes -> {
+                    throw error(HttpStatus.CONFLICT, "Primero hay que pagar la cuota de " + mes);
+                });
+    }
+
+    private ResponseStatusException error(HttpStatus estado, String mensaje) {
+        return new ResponseStatusException(estado, mensaje);
+    }
+}

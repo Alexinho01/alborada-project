@@ -77,7 +77,7 @@ public class ValorService {
         return ValorResponse.de(valor);
     }
 
-    private YearMonth leerMes(String mes) {
+    static YearMonth leerMes(String mes) {
         try {
             if (mes.matches("[0-9]{4}-[0-9]{2}")) {
                 return YearMonth.parse(mes);
@@ -92,7 +92,7 @@ public class ValorService {
         return monto.stripTrailingZeros().toPlainString();
     }
 
-    private ResponseStatusException error(HttpStatus estado, String mensaje) {
+    private static ResponseStatusException error(HttpStatus estado, String mensaje) {
         return new ResponseStatusException(estado, mensaje);
     }
 }

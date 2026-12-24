@@ -80,6 +80,17 @@ public class CobroService {
         }
     }
 
+    // Para adelantar: crea las cuotas que falten hasta ese mes y devuelve el primero que faltaba
+    @Transactional
+    public YearMonth crearCuotasHasta(Long beneficiarioId, YearMonth hasta) {
+        String ultima = deudaRepo.ultimaCuota(beneficiarioId);
+        YearMonth primera = ultima == null ? YearMonth.now(reloj) : YearMonth.parse(ultima).plusMonths(1);
+        for (YearMonth mes = primera; !mes.isAfter(hasta); mes = mes.plusMonths(1)) {
+            crearCuota(beneficiarioId, mes);
+        }
+        return primera;
+    }
+
     @Transactional
     public void agregarCredencial(Long usuarioId, Long operadorId, String rol) {
         Usuario usuario = usuarioRepo.findById(usuarioId)

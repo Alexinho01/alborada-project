@@ -1,9 +1,11 @@
 package com.test.alboradaproject;
 
 import com.test.alboradaproject.domain.entities.Deuda;
+import com.test.alboradaproject.domain.entities.Pago;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
+import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.repositories.*;
 import com.test.alboradaproject.services.ApoderadoService;
@@ -11,12 +13,14 @@ import com.test.alboradaproject.services.BeneficiarioService;
 import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
+import com.test.alboradaproject.services.PagoService;
 import com.test.alboradaproject.services.UsuarioService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
@@ -25,6 +29,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -45,6 +50,7 @@ import static org.mockito.Mockito.doThrow;
 
 // Sin @Transactional: hacen falta transacciones reales. Se limpia al final.
 @SpringBootTest
+@Import(RelojDePrueba.class)
 class ConcurrenciaTests {
 
     @Autowired
@@ -75,6 +81,15 @@ class ConcurrenciaTests {
     private DeudaRepository deudaRepo;
 
     @Autowired
+    private RelojDePrueba.Reloj reloj;
+
+    @Autowired
+    private PagoService pagoService;
+
+    @Autowired
+    private PagoRepository pagoRepo;
+
+    @Autowired
     private EnlaceAccesoRepository enlaceRepo;
 
     @Autowired
@@ -103,11 +118,14 @@ class ConcurrenciaTests {
 
     @AfterEach
     void borrar() {
+        reloj.soltar();
         new TransactionTemplate(transacciones).executeWithoutResult(t -> {
             var hijos = beneficiarioRepo.findAll().stream()
                     .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
+            pagoRepo.deleteAll(pagoRepo.findAll().stream()
+                    .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
             beneficiarioRepo.deleteAll(hijos);
             registroRepo.deleteAll(registroRepo.findAll().stream()
                     .filter(r -> r.getUsuario() != null && r.getUsuario().getId().equals(usuario.getId())).toList());
@@ -340,6 +358,90 @@ class ConcurrenciaTests {
 
         assertThat(deudasDe(id)).extracting(d -> d.getTipo() + " " + d.getMesRef())
                 .isNotEmpty().doesNotHaveDuplicates();
+    }
+
+    @Test
+    void dosPagosSimultaneosDeLaMismaDeudaGuardanUno() throws Exception {
+        Long id = inscribirEnMayo("99000072-7");
+        List<Long> cuota = List.of(primeraCuota(id).getId());
+        demorarElPago();
+
+        assertThat(aLaVez(() -> pagar(id, cuota, null)))
+                .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(pagosDe(usuario)).isEqualTo(1);
+    }
+
+    @Test
+    void elDobleEnvioDeUnAdelantoGuardaUnoYElRechazadoNoDejaCuotas() throws Exception {
+        Long id = inscribirEnMayo("99000073-5");
+        List<Long> cuota = List.of(primeraCuota(id).getId());
+
+        // Sin la cuota pendiente se rechaza después de haber creado las del adelanto
+        assertThatThrownBy(() -> pagar(id, List.of(), "2026-07")).hasMessageContaining("Primero hay que pagar");
+        assertThat(cuotasDe(id)).hasSize(1);
+
+        demorarElPago();
+        assertThat(aLaVez(() -> pagar(id, cuota, "2026-07")))
+                .containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(pagosDe(usuario)).isEqualTo(1);
+        assertThat(cuotasDe(id)).hasSize(3);
+    }
+
+    @Test
+    void pagarMientrasSeAnulaElMesAnteriorNoDejaUnHueco() throws Exception {
+        Long id = inscribirEnMayo("99000074-3");
+        Deuda primera = primeraCuota(id);
+        pagar(id, List.of(primera.getId()), null);
+        Long pago = pagoRepo.findAll().stream()
+                .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).findFirst().orElseThrow().getId();
+        new TransactionTemplate(transacciones).executeWithoutResult(t -> deudaRepo.crearDeBeneficiario(
+                id, "CUOTA_MENSUAL", BigDecimal.valueOf(7000), "2026-06", LocalDate.of(2026, 6, 15)));
+        List<Long> segunda = cuotasDe(id).stream()
+                .filter(d -> d.getMesRef().equals("2026-06")).map(Deuda::getId).toList();
+        demorarElPago();
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                pagoService.anular(pago, "Error", usuario.getId(), "ROLE_ADMIN");
+                return HttpStatus.OK;
+            }
+            return pagar(id, segunda, null);
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+    }
+
+    private HttpStatus pagar(Long beneficiarioId, List<Long> deudaIds, String adelantarHasta) {
+        pagoService.registrar(new PagoRequest(beneficiarioId, null, deudaIds, adelantarHasta, Pago.Medio.EFECTIVO),
+                usuario.getId(), "ROLE_ADMIN");
+        return HttpStatus.OK;
+    }
+
+    // Alarga la transacción con la persona bloqueada, para que las dos se crucen
+    private void demorarElPago() {
+        doAnswer(llamada -> {
+            Thread.sleep(500);
+            return llamada.callRealMethod();
+        }).when(registroService).registrar(any(), any(), endsWith("_PAGO"), any());
+    }
+
+    private Long inscribirEnMayo(String rut) {
+        reloj.fijar("2026-05-10");
+        return beneficiarioService.inscribirNuevo(inscripcion(rut, usuario.getEmail(), null),
+                usuario.getId(), "ROLE_ADMIN").id();
+    }
+
+    private Deuda primeraCuota(Long beneficiarioId) {
+        return cuotasDe(beneficiarioId).getFirst();
+    }
+
+    private List<Deuda> cuotasDe(Long beneficiarioId) {
+        return deudasDe(beneficiarioId).stream()
+                .filter(d -> d.getTipo() == Deuda.TipoDeuda.CUOTA_MENSUAL).toList();
+    }
+
+    private long pagosDe(Usuario registrador) {
+        return pagoRepo.findAll().stream()
+                .filter(p -> p.getRegistradoPor().getId().equals(registrador.getId())).count();
     }
 
     private List<Deuda> deudasDe(Long beneficiarioId) {
