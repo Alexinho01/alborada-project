@@ -64,7 +64,10 @@ function Forma({ personas }: { personas: Persona[] }) {
         <TextInput label="Saldo que trae" value={valor} onChange={setValor} status={estado('monto')} />
         <p className="s">Para restar, escríbelo con un menos adelante.</p>
       </div>
-      <TextInput label="Motivo" value={motivo} onChange={setMotivo} status={estado('motivo')} />
+      <div>
+        <TextInput label="Motivo" value={motivo} onChange={setMotivo} status={estado('motivo')} />
+        <p className="s">Lo verán sus apoderados.</p>
+      </div>
       {error && (
         <div className="ancho" role="alert">
           <Banner status="error" title={error} />
