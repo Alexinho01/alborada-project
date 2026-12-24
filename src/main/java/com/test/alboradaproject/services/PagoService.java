@@ -147,6 +147,12 @@ public class PagoService {
             throw error(HttpStatus.CONFLICT, "El pago ya está anulado");
         }
         List<Deuda> deudas = deudaRepo.findByPagoId(pagoId);
+        // Una credencial de una temporada terminada quedaría vencida, sin forma de registrarla otra vez
+        LocalDate hoy = LocalDate.now(reloj);
+        if (deudas.stream().anyMatch(d -> d.getTipo() == TipoDeuda.REGISTRO && d.getVence().isBefore(hoy))) {
+            throw error(HttpStatus.CONFLICT,
+                    "La temporada de esa credencial ya terminó, el pago no se puede anular");
+        }
         Optional<String> primerMes = deudas.stream()
                 .filter(d -> d.getTipo() == TipoDeuda.CUOTA_MENSUAL)
                 .map(Deuda::getMesRef)
@@ -160,7 +166,11 @@ public class PagoService {
         for (Deuda d : deudas) {
             d.setEstado(PENDIENTE);
             d.setPago(null);
-            // Una cuota de un mes que aún no comienza vuelve con el valor vigente; el pago conserva su total
+            // Una cuota de un mes que aún no comienza, o una credencial, vuelve con el valor vigente.
+            // El pago conserva su total
+            if (d.getTipo() == TipoDeuda.REGISTRO) {
+                d.setMonto(valorService.vigente(TipoDeuda.REGISTRO, YearMonth.parse(d.getMesRef())));
+            }
             if (d.getTipo() == TipoDeuda.CUOTA_MENSUAL) {
                 YearMonth mes = YearMonth.parse(d.getMesRef());
                 if (mes.isAfter(actual)) {

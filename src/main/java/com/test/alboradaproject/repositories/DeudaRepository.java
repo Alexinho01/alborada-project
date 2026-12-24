@@ -89,6 +89,13 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO""")
     int reactivarCredencial(Long usuarioId, String temporada, BigDecimal monto);
 
+    @Modifying
+    @Query("""
+            update Deuda d set d.monto = :monto
+            where d.estado = 'PENDIENTE' and d.mesRef = :temporada and d.monto <> :monto
+              and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO""")
+    int cambiarCredencialesPendientes(String temporada, BigDecimal monto);
+
     // Lo pagado no se toca: la condición va en la misma consulta que cambia el monto
     @Modifying
     @Query("""

@@ -35,6 +35,19 @@ public class CobroController {
         return valorService.guardar(datos, sesion.id(), Sesion.rol(auth));
     }
 
+    @PostMapping("/valores/credencial")
+    @ResponseStatus(HttpStatus.CREATED)
+    public ValorResponse proponerCredencial(@Valid @RequestBody MontoRequest datos,
+                                            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return valorService.proponerCredencial(datos.monto(), sesion.id(), Sesion.rol(auth));
+    }
+
+    @PostMapping("/valores/{id}/confirmar")
+    public ValorResponse confirmarCredencial(@PathVariable Long id, @Valid @RequestBody MontoRequest datos,
+                                             @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return valorService.confirmarCredencial(id, datos.monto(), sesion.id(), Sesion.rol(auth));
+    }
+
     @Autowired
     private ConsultaService consultaService;
 

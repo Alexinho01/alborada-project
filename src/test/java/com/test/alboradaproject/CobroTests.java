@@ -184,7 +184,8 @@ class CobroTests {
         for (String rol : new String[]{"ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO",
                 "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD", "ROLE_APODERADO"}) {
             MockHttpSession sesion = entrar(usuario(rol.toLowerCase(), rol));
-            mvc.perform(get("/api/valores").session(sesion)).andExpect(status().isForbidden());
+            mvc.perform(get("/api/valores").session(sesion)).andExpect(rol.equals("ROLE_RESPONSABLE_GRUPO")
+                    ? status().isOk() : status().isForbidden());
             guardar(sesion, "CUOTA_MENSUAL", "8000", "2027-04").andExpect(status().isForbidden());
             credencial(sesion, otro.getId()).andExpect(status().isForbidden());
         }

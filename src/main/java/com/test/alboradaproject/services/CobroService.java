@@ -301,7 +301,7 @@ public class CobroService {
     }
 
     // La temporada va de abril a enero y se nombra por su abril; en febrero y marzo no hay
-    private YearMonth temporada(LocalDate hoy) {
+    static YearMonth temporada(LocalDate hoy) {
         if (hoy.getMonth() == Month.FEBRUARY || hoy.getMonth() == Month.MARCH) {
             return null;
         }

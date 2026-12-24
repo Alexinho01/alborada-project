@@ -2,6 +2,8 @@ package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -22,7 +24,30 @@ public class Valor {
     @Column(precision = 10, scale = 2, nullable = false)
     private BigDecimal monto;
 
-    // Siempre día 1: rige desde ese mes
+    // Día 1 del mes desde el que rige; en una corrección de la credencial, el día en que se propuso
     @Column(nullable = false)
     private LocalDate desde;
+
+    // Solo en una corrección de la credencial: rige cuando están las dos confirmaciones
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "propuesto_por")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Usuario propuestoPor;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "confirmado_tesorero")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Usuario confirmadoTesorero;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "confirmado_responsable")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Usuario confirmadoResponsable;
+
+    public boolean pendiente() {
+        return propuestoPor != null && (confirmadoTesorero == null || confirmadoResponsable == null);
+    }
 }

@@ -16,6 +16,7 @@ import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
 import com.test.alboradaproject.services.PagoService;
+import com.test.alboradaproject.services.ValorService;
 import com.test.alboradaproject.services.UsuarioService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -95,6 +96,12 @@ class ConcurrenciaTests {
     private CobroRepository cobroRepo;
 
     @Autowired
+    private ValorRepository valorRepo;
+
+    @Autowired
+    private ValorService valorService;
+
+    @Autowired
     private EnlaceAccesoRepository enlaceRepo;
 
     @Autowired
@@ -130,11 +137,12 @@ class ConcurrenciaTests {
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             cobroRepo.deleteAll();
+            valorRepo.deleteAll(valorRepo.findAll().stream().filter(v -> v.getPropuestoPor() != null).toList());
             pagoRepo.deleteAll(pagoRepo.findAll().stream()
                     .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
             beneficiarioRepo.deleteAll(hijos);
             registroRepo.deleteAll(registroRepo.findAll().stream()
-                    .filter(r -> r.getUsuario() != null && r.getUsuario().getId().equals(usuario.getId())).toList());
+                    .filter(r -> r.getUsuario() != null && nuevos().contains(r.getUsuario().getId())).toList());
             enlaceRepo.deleteAll(enlaceRepo.findAll().stream()
                     .filter(x -> nuevos().contains(x.getUsuario().getId())).toList());
             usuarioRepo.deleteAll(usuarioRepo.findAll().stream()
@@ -408,6 +416,70 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(deudasDe(id)).filteredOn(d -> d.getTipo() == Deuda.TipoDeuda.BENEFICIOS).hasSize(1);
+    }
+
+    @Test
+    void dosConfirmacionesSimultaneasDejanElValorVigente() throws Exception {
+        Long id = inscribirEnMayo("99000080-8");
+        Long valor = proponerCredencial();
+        List<Usuario> quienes = List.of(confirmador("900000077", "ROLE_TESORERO"),
+                confirmador("900000078", "ROLE_RESPONSABLE_GRUPO"));
+        List<String> roles = List.of("ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO");
+        demorar("CONFIRMAR_CREDENCIAL");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            int i = turno.getAndIncrement();
+            valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), quienes.get(i).getId(), roles.get(i));
+            return HttpStatus.OK;
+        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
+
+        assertThat(valorRepo.findById(valor).orElseThrow().pendiente()).isFalse();
+        assertThat(credencialDe(id).getMonto().intValue()).isEqualTo(16000);
+    }
+
+    @Test
+    void pagarMientrasSeConfirmaCobraElMontoDeLaDeuda() throws Exception {
+        Long id = inscribirEnMayo("99000081-6");
+        Long valor = proponerCredencial();
+        Usuario tesorero = confirmador("900000077", "ROLE_TESORERO");
+        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
+        valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), tesorero.getId(), "ROLE_TESORERO");
+        List<Long> credencial = List.of(credencialDe(id).getId());
+        demorar("CONFIRMAR_CREDENCIAL", "_PAGO");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), responsable.getId(),
+                        "ROLE_RESPONSABLE_GRUPO");
+                return HttpStatus.OK;
+            }
+            return pagar(id, credencial, null);
+        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
+
+        Deuda despues = credencialDe(id);
+        assertThat(despues.getEstado()).isEqualTo("PAGADO");
+        BigDecimal total = pagoRepo.findAll().stream()
+                .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).findFirst().orElseThrow().getMonto();
+        assertThat(total).isEqualByComparingTo(despues.getMonto());
+    }
+
+    private Long proponerCredencial() {
+        return valorService.proponerCredencial(BigDecimal.valueOf(16000), usuario.getId(), "ROLE_ADMIN").id();
+    }
+
+    private Usuario confirmador(String telefono, String rol) {
+        Usuario u = new Usuario();
+        u.setNombre("Confirma");
+        u.setTelefono("+56" + telefono);
+        u.getRoles().add(roleRepo.findByNombre(rol).orElseThrow());
+        return usuarioRepo.save(u);
+    }
+
+    private Deuda credencialDe(Long beneficiarioId) {
+        return deudasDe(beneficiarioId).stream().filter(d -> d.getTipo() == Deuda.TipoDeuda.REGISTRO)
+                .findFirst().orElseThrow();
     }
 
     @Test
