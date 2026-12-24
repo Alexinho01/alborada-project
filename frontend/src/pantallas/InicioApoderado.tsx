@@ -10,6 +10,7 @@ import ConPersonas from '../componentes/ConPersonas'
 import { Exclamacion, Visto } from '../componentes/Iconos'
 import { useApoderado } from '../componentes/MarcoApoderado'
 import Pagina from '../componentes/Pagina'
+import SeccionNoticias from '../componentes/SeccionNoticias'
 import Unidad from '../componentes/Unidad'
 import { fecha, monto } from '../formato'
 import { cuantasAtrasadas, estadoDeCuenta, etiquetaDeCuenta, historial, nombreCorto, type ConDeudas } from '../resumen'
@@ -113,6 +114,7 @@ export default function InicioApoderado() {
         {(vistas, todas) => (
           <>
             <Estado vistas={vistas} todas={todas} />
+            <SeccionNoticias />
             <Heading level={2}>Mis beneficiarios</Heading>
             {vistas.map((p) => (
               <Fila key={p.id} p={p} />

@@ -1,17 +1,33 @@
-import { Layout, LayoutContent, VStack } from '@astryxdesign/core/Layout'
+import { Layout, HStack, LayoutContent, VStack } from '@astryxdesign/core/Layout'
 import { Heading } from '@astryxdesign/core/Text'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
+import { useComputador } from '../useComputador'
 import { useTitulo } from '../useTitulo'
+import Franja from './Franja'
 
 interface Props {
   titulo: string
   pestana?: string
   sinTitulo?: boolean
+  // Botón principal de la página
+  accion?: React.ReactNode
+  // En computador, usar todo el ancho
+  ancha?: boolean
   children: React.ReactNode
 }
 
-export default function Pagina({ titulo, pestana = titulo, sinTitulo, children }: Props) {
+export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, ancha, children }: Props) {
   useTitulo(pestana)
+  if (useComputador()) {
+    return (
+      <>
+        <Franja titulo={titulo} pestana={pestana}>
+          {accion}
+        </Franja>
+        <div className={ancha ? 'pc-sec' : 'pc-sec pc-angosto'}>{children}</div>
+      </>
+    )
+  }
   return (
     <Layout height="auto" contentWidth={640}>
       <LayoutContent>
@@ -21,6 +37,7 @@ export default function Pagina({ titulo, pestana = titulo, sinTitulo, children }
           ) : (
             <Heading level={1} color="accent">{titulo}</Heading>
           )}
+          {accion && <HStack>{accion}</HStack>}
           {children}
         </VStack>
       </LayoutContent>

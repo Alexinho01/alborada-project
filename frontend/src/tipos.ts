@@ -39,3 +39,15 @@ export const nombreRol: Record<string, string> = {
   ROLE_ASISTENTE_UNIDAD: 'Asistente de Unidad',
   ROLE_APODERADO: 'Apoderado',
 }
+
+export interface Noticia {
+  id: number
+  titulo: string
+  texto: string
+  // Sin unidad es para todo el grupo
+  unidad: string | null
+  autor: string
+  fecha: string
+  puedeCorregir: boolean
+  puedeQuitar: boolean
+}

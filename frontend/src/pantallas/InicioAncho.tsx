@@ -6,6 +6,7 @@ import ConPersonas from '../componentes/ConPersonas'
 import Franja from '../componentes/Franja'
 import ListaPorPagar from '../componentes/ListaPorPagar'
 import { useApoderado } from '../componentes/MarcoApoderado'
+import SeccionNoticias from '../componentes/SeccionNoticias'
 import TablaCuotas from '../componentes/TablaCuotas'
 import { fecha, fechaBreve, monto } from '../formato'
 import { estadoDeCuenta, historial, mesEnChile, nombreCorto, queSePago, quienDebe, type ConDeudas } from '../resumen'
@@ -83,6 +84,7 @@ export default function InicioAncho() {
         return (
           <>
             <Portada personas={todas} nombre={nombre} anio={anio} />
+            <SeccionNoticias ancha />
             <TablaCuotas personas={todas} hoy={hoy} />
             <div className="pc-sec pc-dos">
               <section>

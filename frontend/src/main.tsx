@@ -1,6 +1,6 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BrowserRouter, Link } from 'react-router'
+import { createBrowserRouter, Link, RouterProvider } from 'react-router'
 import { InternationalizationProvider } from '@astryxdesign/core/i18n'
 import { LinkProvider } from '@astryxdesign/core/Link'
 import { Theme } from '@astryxdesign/core/theme'
@@ -17,15 +17,23 @@ function Enlace({ href, ...resto }: React.ComponentProps<'a'>) {
   return <Link to={href ?? ''} {...resto} />
 }
 
+// Router de datos con una sola ruta: hace falta para preguntar antes de salir con algo escrito
+const rutas = createBrowserRouter([
+  {
+    path: '*',
+    element: (
+      <LinkProvider component={Enlace}>
+        <App />
+      </LinkProvider>
+    ),
+  },
+])
+
 createRoot(document.getElementById('raiz')!).render(
   <StrictMode>
     <Theme theme={alboradaTheme}>
       <InternationalizationProvider locale="es-CL" messages={{ 'es-CL': textosAstryx }}>
-        <BrowserRouter>
-          <LinkProvider component={Enlace}>
-            <App />
-          </LinkProvider>
-        </BrowserRouter>
+        <RouterProvider router={rutas} />
       </InternationalizationProvider>
     </Theme>
   </StrictMode>,

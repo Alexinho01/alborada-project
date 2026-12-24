@@ -21,6 +21,12 @@ export const Persona = trazo(
     <path d="M4 20c1-4 4-6 8-6s7 2 8 6" />
   </>,
 )
+export const Diario = trazo(
+  <>
+    <path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-3 1.700" />
+    <path d="M7.500 9h6M7.500 13h6M7.500 16h3" />
+  </>,
+)
 export const Grupo = trazo(
   <>
     <circle cx="9" cy="8" r="3" />

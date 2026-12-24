@@ -15,7 +15,9 @@ import { MediaTheme } from '@astryxdesign/core/theme'
 import { TopNav, TopNavHeading } from '@astryxdesign/core/TopNav'
 import insignia from '../tema/insignia.png'
 import { nombreRol, type Sesion } from '../tipos'
+import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
+import MarcoAncho from './MarcoAncho'
 
 interface Props {
   sesion: Sesion
@@ -29,15 +31,26 @@ export default function Marco({ sesion, cambiar, children }: Props) {
   const [menuAbierto, setMenuAbierto] = useState(false)
   // En celular no cabe el nombre en la barra: queda dentro del menú del rol
   const ancha = useMediaQuery('(min-width: 768px)')
+  const pc = useComputador()
 
   const paginas = [
     { ruta: '/', nombre: 'Inicio' },
+    { ruta: '/noticias', nombre: 'Noticias' },
     { ruta: '/mi-credencial', nombre: 'Mi credencial' },
   ]
+  const actual = pathname.startsWith('/noticias') ? '/noticias' : pathname
 
   const enlaces = paginas.map((p) => (
-    <SideNavItem key={p.ruta} label={p.nombre} href={p.ruta} isSelected={pathname === p.ruta} onClick={() => setMenuAbierto(false)} />
+    <SideNavItem key={p.ruta} label={p.nombre} href={p.ruta} isSelected={actual === p.ruta} onClick={() => setMenuAbierto(false)} />
   ))
+
+  if (pc) {
+    return (
+      <MarcoAncho sesion={sesion} cambiar={cambiar} actual={actual} paginas={paginas} conRol>
+        {children}
+      </MarcoAncho>
+    )
+  }
 
   return (
     <AppShell

@@ -6,11 +6,13 @@ import Marco from './componentes/Marco'
 import MarcoApoderado from './componentes/MarcoApoderado'
 import SinSesion from './componentes/SinSesion'
 import CrearContrasena from './pantallas/CrearContrasena'
+import EditarNoticia from './pantallas/EditarNoticia'
 import Entrar from './pantallas/Entrar'
 import InicioAncho from './pantallas/InicioAncho'
 import Inicio from './pantallas/Inicio'
 import InicioApoderado from './pantallas/InicioApoderado'
 import MiCredencial, { MiCredencialApoderado } from './pantallas/MiCredencial'
+import Noticias from './pantallas/Noticias'
 import Pagos from './pantallas/Pagos'
 import PagosAncho from './pantallas/PagosAncho'
 import Perfil from './pantallas/Perfil'
@@ -76,6 +78,9 @@ export default function App() {
   const apoderado = sesion?.rol === 'ROLE_APODERADO'
   const soloApoderado = (pantalla: React.ReactNode) => (apoderado ? pantalla : <Navigate to="/" replace />)
 
+  // Publican todos los roles menos el apoderado; el servidor lo revisa igual
+  const editor = apoderado ? <Navigate to="/noticias" replace /> : <>{sesion && <EditarNoticia sesion={sesion} />}</>
+
   return (
     <Routes>
       <Route path="/entrar" element={sesion ? <Navigate to="/" replace /> : <Entrar vencida={vencida} revisarSesion={revisarSesion} />} />
@@ -84,6 +89,9 @@ export default function App() {
         <Route path="/" element={apoderado ? (pc ? <InicioAncho /> : <InicioApoderado />) : <>{sesion && <Inicio sesion={sesion} />}</>} />
         <Route path="/pagos" element={soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
+        <Route path="/noticias" element={<>{sesion && <Noticias sesion={sesion} />}</>} />
+        <Route path="/noticias/nueva" element={editor} />
+        <Route path="/noticias/:id/corregir" element={editor} />
         <Route path="/mi-credencial" element={apoderado ? <MiCredencialApoderado /> : <MiCredencial />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

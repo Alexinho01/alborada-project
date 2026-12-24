@@ -15,7 +15,7 @@ import insignia from '../tema/insignia.png'
 import type { Beneficiario, Deuda, Sesion } from '../tipos'
 import { useCarga } from '../useCarga'
 import { useComputador } from '../useComputador'
-import { Casa, Persona, Peso } from './Iconos'
+import { Casa, Diario, Persona, Peso } from './Iconos'
 import MarcoAncho from './MarcoAncho'
 
 // Si falla uno, falla todo: un total incompleto engaña
@@ -36,9 +36,10 @@ function useDatos(sesion: Sesion, cambiar: (sesion: Sesion | null) => void) {
 const Datos = createContext<ReturnType<typeof useDatos> | null>(null)
 export const useApoderado = () => useContext(Datos)!
 
-export const paginas = [
+const paginas = [
   { ruta: '/', nombre: 'Inicio', icono: Casa },
   { ruta: '/pagos', nombre: 'Pagos', icono: Peso },
+  { ruta: '/noticias', nombre: 'Noticias', icono: Diario },
   { ruta: '/perfil', nombre: 'Mi perfil', icono: Persona },
 ]
 
@@ -107,7 +108,7 @@ function Barra({ actual }: { actual: string }) {
       aria-label="Menú"
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(3, 1fr)',
+        gridTemplateColumns: `repeat(${paginas.length}, 1fr)`,
         borderTop: 'var(--border-width) solid var(--color-border)',
         backgroundColor: 'var(--color-background-surface)',
         paddingTop: 'var(--spacing-2)',
@@ -187,12 +188,12 @@ export default function MarcoApoderado({ sesion, cambiar, children }: Props) {
   const { pathname } = useLocation()
   const pc = useComputador()
   // Mi credencial se abre desde Mi perfil
-  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname
+  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname.startsWith('/noticias') ? '/noticias' : pathname
 
   return (
     <Datos.Provider value={datos}>
       {pc ? (
-        <MarcoAncho sesion={sesion} cambiar={cambiar} actual={actual}>
+        <MarcoAncho sesion={sesion} cambiar={cambiar} actual={actual} paginas={paginas}>
           {children}
         </MarcoAncho>
       ) : (

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { api, ErrorApi } from './api'
+import { borrador, puedeSalir } from './borrador'
 import type { Sesion } from './tipos'
 
 export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
@@ -8,9 +9,12 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
   const [error, setError] = useState('')
 
   async function cambiarRol(rol: string) {
+    if (!puedeSalir()) return
     setError('')
     try {
-      cambiar(await api<Sesion>('PUT', '/api/sesion/rol', { rol }))
+      const sesion = await api<Sesion>('PUT', '/api/sesion/rol', { rol })
+      borrador.actual = null
+      cambiar(sesion)
       irA('/')
     } catch (e) {
       setError((e as ErrorApi).message)
@@ -18,6 +22,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
   }
 
   async function salir() {
+    if (!puedeSalir()) return
     setError('')
     try {
       await api('DELETE', '/api/sesion')
@@ -25,6 +30,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
       // Sin sesión ya estamos fuera; con cualquier otro error la sesión sigue abierta
       if ((e as ErrorApi).status !== 401) return setError((e as ErrorApi).message)
     }
+    borrador.actual = null
     cambiar(null)
     irA('/entrar')
   }
