@@ -1,6 +1,6 @@
 # Alborada
 
-Aplicación web para gestionar beneficiarios, deudas y pagos. Por ahora existe solo el backend: Java 25, Spring Boot 4, PostgreSQL, Lombok y Maven.
+Aplicación web para gestionar beneficiarios, deudas y pagos. El backend usa Java 25, Spring Boot 4, PostgreSQL, Lombok y Maven. Las pantallas están en `frontend/`, con React 19, Vite, TypeScript y Astryx.
 
 ## Correr
 
@@ -18,6 +18,19 @@ DB_URL=jdbc:postgresql://localhost:5432/alborada_pruebas sh mvnw test
 
 Mientras no haya datos reales, una base creada con una versión anterior se borra y se vuelve a crear: Hibernate no hace todos los cambios sobre tablas que ya existen.
 
+## Frontend
+
+Con el backend corriendo y `COOKIE_SEGURA=false`:
+
+```sh
+cd frontend
+npm install
+npm run dev     # http://localhost:5173
+npm run build   # revisa los tipos y compila
+```
+
+Vite envía `/api` a `http://localhost:8080`. Para usar otro backend, define `API_URL`.
+
 ## Variables de entorno
 
 | Nombre | Para qué sirve |
@@ -33,7 +46,7 @@ Mientras no haya datos reales, una base creada con una versión anterior se borr
 
 1. Define `ADMIN_CORREO` y `COOKIE_SEGURA=false`, y corre la aplicación.
 2. En el log aparece un enlace para crear la contraseña del administrador. Dura 48 horas y sirve una vez. Mientras no tenga contraseña, cada arranque escribe uno nuevo.
-3. Como todavía no hay frontend, copia el `codigo` del enlace y envíalo a la API:
+3. Abre el enlace con el frontend corriendo. Sin frontend, copia el `codigo` del enlace y envíalo a la API:
 
 ```sh
 # Entrega la cookie XSRF-TOKEN (responde 401, es normal)

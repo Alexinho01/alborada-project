@@ -1,0 +1,25 @@
+{
+  "name": "alborada-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "tipos": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build"
+  },
+  "dependencies": {
+    "@astryxdesign/core": "0.7.34",
+    "@astryxdesign/theme-matcha": "0.7.34",
+    "@stylexjs/stylex": "0.19.2",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router": "8.5.5"
+  },
+  "devDependencies": {
+    "@astryxdesign/cli": "0.7.34",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6"
+  }
+}

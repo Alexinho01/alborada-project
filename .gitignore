@@ -41,3 +41,7 @@ skills-lock.json
 docs/
 # Playwright CLI output (may contain credentials)
 .playwright-cli/
+
+### Frontend ###
+frontend/node_modules
+frontend/dist
