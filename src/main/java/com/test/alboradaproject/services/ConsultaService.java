@@ -69,6 +69,14 @@ public class ConsultaService {
                 .toList();
     }
 
+    // Las propias, como la credencial de un dirigente; el id sale de la sesión
+    public List<DeudaDetalleResponse> misDeudas(Long usuarioId) {
+        LocalDate hoy = LocalDate.now(reloj);
+        return deudaRepo.deUsuario(usuarioId).stream()
+                .map(d -> DeudaDetalleResponse.de(d, hoy))
+                .toList();
+    }
+
     public List<CredencialResponse> credenciales() {
         return deudaRepo.credenciales(temporada());
     }

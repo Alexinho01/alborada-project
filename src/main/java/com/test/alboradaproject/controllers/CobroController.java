@@ -5,6 +5,7 @@ import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.ConsultaService;
 import com.test.alboradaproject.services.ValorService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -42,6 +43,34 @@ public class CobroController {
     public CobroResponse cobrar(@Valid @RequestBody CobroRequest datos,
                                 @AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return cobroService.cobrar(datos, sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/cobros")
+    public List<CobroResumenResponse> cobros(@RequestParam(defaultValue = "0") @Min(0) int pagina) {
+        return cobroService.listar(pagina);
+    }
+
+    @PutMapping("/cobros/{id}")
+    public void editarCobro(@PathVariable Long id, @Valid @RequestBody CobroEdicionRequest datos,
+                            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        cobroService.editar(id, datos, sesion.id(), Sesion.rol(auth));
+    }
+
+    @PostMapping("/cobros/{id}/anular")
+    public void anularCobro(@PathVariable Long id, @Valid @RequestBody AnulacionRequest datos,
+                            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        cobroService.anular(id, datos.motivo(), sesion.id(), Sesion.rol(auth));
+    }
+
+    @PostMapping("/credenciales/{deudaId}/anular")
+    public void anularCredencial(@PathVariable Long deudaId, @Valid @RequestBody AnulacionRequest datos,
+                                 @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        cobroService.anularCredencial(deudaId, datos.motivo(), sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/mis-deudas")
+    public List<DeudaDetalleResponse> misDeudas(@AuthenticationPrincipal Sesion sesion) {
+        return consultaService.misDeudas(sesion.id());
     }
 
     @GetMapping("/atrasados")

@@ -18,5 +18,7 @@ public interface ValorRepository extends JpaRepository<Valor, Long> {
     // El vigente en un mes
     Optional<Valor> findFirstByTipoAndDesdeLessThanEqualOrderByDesdeDesc(Deuda.TipoDeuda tipo, LocalDate mes);
 
+    Optional<Valor> findFirstByTipoAndDesdeGreaterThanOrderByDesde(Deuda.TipoDeuda tipo, LocalDate mes);
+
     List<Valor> findAllByOrderByDesdeDescTipoAsc();
 }

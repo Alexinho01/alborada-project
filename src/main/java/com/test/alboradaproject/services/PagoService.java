@@ -87,6 +87,9 @@ public class PagoService {
         if (marcadas.size() < ids.size()) {
             throw error(HttpStatus.NOT_FOUND, "La deuda no existe");
         }
+        if (marcadas.stream().anyMatch(d -> d.getEstado().equals("ANULADA"))) {
+            throw error(HttpStatus.CONFLICT, "Una de las deudas está anulada");
+        }
         if (marcadas.stream().anyMatch(d -> !d.getEstado().equals(PENDIENTE))) {
             throw error(HttpStatus.CONFLICT, "Una de las deudas ya está pagada");
         }

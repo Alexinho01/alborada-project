@@ -62,10 +62,53 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.mesRef > :mesRef and d.pago.id <> :pagoId""")
     boolean hayCuotaPosteriorPagadaConOtroPago(Long beneficiarioId, String mesRef, Long pagoId);
 
-    boolean existsByBeneficiarioIdInAndTipoAndVenceAndMotivoIgnoreCase(Collection<Long> beneficiarioIds, TipoDeuda tipo,
-                                                                       LocalDate vence, String motivo);
+    // Algún beneficiario ya debe o pagó algo igual, sin contar lo anulado ni el cobro que se está corrigiendo
+    @Query("""
+            select count(d) > 0 from Deuda d left join d.cobro c
+            where d.beneficiario.id in :beneficiarioIds
+              and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.BENEFICIOS
+              and d.estado <> 'ANULADA' and d.vence = :vence and lower(d.motivo) = lower(:motivo)
+              and (c.id is null or c.id <> :cobroId)""")
+    boolean hayCobroIgual(Collection<Long> beneficiarioIds, LocalDate vence, String motivo, long cobroId);
+
+    @Query("select d.beneficiario.id from Deuda d where d.cobro.id = :cobroId")
+    List<Long> beneficiariosDelCobro(Long cobroId);
+
+    List<Deuda> findByCobroId(Long cobroId);
+
+    // Solo el id: la persona se bloquea antes de leer la deuda
+    @Query("""
+            select d.usuario.id from Deuda d
+            where d.id = :deudaId and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO""")
+    Optional<Long> usuarioDeLaCredencial(Long deudaId);
+
+    @Modifying
+    @Query("""
+            update Deuda d set d.estado = 'PENDIENTE', d.monto = :monto
+            where d.usuario.id = :usuarioId and d.mesRef = :temporada and d.estado = 'ANULADA'
+              and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO""")
+    int reactivarCredencial(Long usuarioId, String temporada, BigDecimal monto);
+
+    // Lo pagado no se toca: la condición va en la misma consulta que cambia el monto
+    @Modifying
+    @Query("""
+            update Deuda d set d.monto = :monto
+            where d.estado = 'PENDIENTE' and d.mesRef >= :desde and d.mesRef < :hasta and d.monto <> :monto
+              and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL""")
+    int cambiarCuotasPendientes(String desde, String hasta, BigDecimal monto);
 
     // Proyecciones y no entidades, para que las listas no hagan una consulta por fila
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaFila(
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+            from Deuda d left join d.pago p
+            left join d.beneficiario b left join b.unidad bu
+            left join d.usuario u left join u.unidad uu
+            where d.usuario.id = :usuarioId
+            order by d.vence, d.id""")
+    List<DeudaFila> deUsuario(Long usuarioId);
+
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,

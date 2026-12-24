@@ -4,6 +4,7 @@ import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Pago;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
+import com.test.alboradaproject.dto.CobroEdicionRequest;
 import com.test.alboradaproject.dto.CobroRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.PagoRequest;
@@ -91,6 +92,9 @@ class ConcurrenciaTests {
     private PagoRepository pagoRepo;
 
     @Autowired
+    private CobroRepository cobroRepo;
+
+    @Autowired
     private EnlaceAccesoRepository enlaceRepo;
 
     @Autowired
@@ -125,6 +129,7 @@ class ConcurrenciaTests {
                     .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
+            cobroRepo.deleteAll();
             pagoRepo.deleteAll(pagoRepo.findAll().stream()
                     .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
             beneficiarioRepo.deleteAll(hijos);
@@ -403,6 +408,69 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(deudasDe(id)).filteredOn(d -> d.getTipo() == Deuda.TipoDeuda.BENEFICIOS).hasSize(1);
+    }
+
+    @Test
+    void pagarMientrasSeCorrigeUnCobroNoMezclaLosMontos() throws Exception {
+        Long id = inscribirEnMayo("99000078-6");
+        Long cobro = cobrarAScouts();
+        List<Long> deuda = extraordinariaDe(id);
+        demorar("EDITAR_COBRO", "_PAGO");
+        AtomicInteger turno = new AtomicInteger();
+
+        List<Object> resultados = aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                cobroService.editar(cobro, new CobroEdicionRequest("Campamento", BigDecimal.valueOf(12000),
+                        LocalDate.of(2026, 6, 1)), usuario.getId(), "ROLE_ADMIN");
+                return HttpStatus.OK;
+            }
+            return pagar(id, deuda, null);
+        });
+
+        // Gana uno: si se pagó, no cambió el monto; si se corrigió, el pago cobra el monto nuevo
+        Deuda despues = deudasDe(id).stream().filter(d -> d.getId().equals(deuda.getFirst())).findFirst().orElseThrow();
+        assertThat(despues.getEstado()).isEqualTo("PAGADO");
+        BigDecimal pagado = pagoRepo.findAll().stream()
+                .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).findFirst().orElseThrow().getMonto();
+        assertThat(pagado).isEqualByComparingTo(despues.getMonto());
+        assertThat(resultados).contains(HttpStatus.OK).isSubsetOf(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(despues.getMonto().intValue()).isEqualTo(resultados.contains(HttpStatus.CONFLICT) ? 15000 : 12000);
+    }
+
+    @Test
+    void pagarMientrasSeAnulaUnCobroDejaUnSoloGanador() throws Exception {
+        Long id = inscribirEnMayo("99000079-4");
+        Long cobro = cobrarAScouts();
+        List<Long> deuda = extraordinariaDe(id);
+        demorar("ANULAR_COBRO", "_PAGO");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                cobroService.anular(cobro, "Error", usuario.getId(), "ROLE_ADMIN");
+                return HttpStatus.OK;
+            }
+            return pagar(id, deuda, null);
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+    }
+
+    private Long cobrarAScouts() {
+        return cobroService.cobrar(new CobroRequest("Campamento", BigDecimal.valueOf(15000), LocalDate.of(2026, 6, 1),
+                unidadRepo.findByNombre("Scouts").orElseThrow().getId(), null), usuario.getId(), "ROLE_ADMIN").id();
+    }
+
+    private List<Long> extraordinariaDe(Long beneficiarioId) {
+        return deudasDe(beneficiarioId).stream().filter(d -> d.getTipo() == Deuda.TipoDeuda.BENEFICIOS)
+                .map(Deuda::getId).toList();
+    }
+
+    private void demorar(String... acciones) {
+        for (String accion : acciones) {
+            doAnswer(llamada -> {
+                Thread.sleep(500);
+                return llamada.callRealMethod();
+            }).when(registroService).registrar(any(), any(), endsWith(accion), any());
+        }
     }
 
     @Test

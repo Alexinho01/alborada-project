@@ -220,8 +220,8 @@ class CobroTests {
         assertThat(registroRepo.findAll())
                 .filteredOn(r -> r.getAccion().equals("CAMBIAR_VALOR"))
                 .extracting(RegistroCambio::getDetalle)
-                .containsExactlyInAnyOrder("CUOTA_MENSUAL desde 2027-04: 7000 a 8000",
-                        "CUOTA_MENSUAL desde 2027-04: 8000 a 8500");
+                .containsExactlyInAnyOrder("CUOTA_MENSUAL desde 2027-04: 7000 a 8000, 0 cuotas pendientes cambiadas",
+                        "CUOTA_MENSUAL desde 2027-04: 8000 a 8500, 0 cuotas pendientes cambiadas");
     }
 
     @Test

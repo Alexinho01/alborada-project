@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +31,10 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
 
     @Query("select count(b) > 0 from Beneficiario b where b.id = :id and" + VISIBLE)
     boolean esVisible(Long id, boolean todo, Long unidadId, Long apoderadoId);
+
+    // En orden de id, como todos los que bloquean a varios
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    List<Beneficiario> findConBloqueoByIdInOrderById(Collection<Long> ids);
 
     @Query("select b.id from Beneficiario b where b.activo = true and (:todo = true or b.unidad.id = :unidadId) order by b.id")
     List<Long> idsActivosDe(boolean todo, Long unidadId);

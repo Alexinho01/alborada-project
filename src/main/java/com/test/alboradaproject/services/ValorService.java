@@ -4,6 +4,7 @@ import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Valor;
 import com.test.alboradaproject.dto.ValorRequest;
 import com.test.alboradaproject.dto.ValorResponse;
+import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import com.test.alboradaproject.repositories.ValorRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,6 +35,9 @@ public class ValorService {
 
     @Autowired
     private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private DeudaRepository deudaRepo;
 
     @Autowired
     private RegistroService registroService;
@@ -76,8 +80,16 @@ public class ValorService {
             throw error(HttpStatus.CONFLICT, "Alguien guardó ese valor al mismo tiempo, vuelve a intentar");
         }
 
-        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CAMBIAR_VALOR",
-                datos.tipo() + " desde " + mes + ": " + sinDecimales(anterior) + " a " + sinDecimales(monto));
+        String detalle = datos.tipo() + " desde " + mes + ": " + sinDecimales(anterior) + " a " + sinDecimales(monto);
+        if (datos.tipo() == TipoDeuda.CUOTA_MENSUAL) {
+            // Las ya creadas de meses que aún no comienzan toman el valor nuevo, hasta donde rige
+            String hasta = valorRepo.findFirstByTipoAndDesdeGreaterThanOrderByDesde(datos.tipo(), mes.atDay(1))
+                    .map(siguiente -> YearMonth.from(siguiente.getDesde()).toString())
+                    .orElse("9999-99");
+            detalle += ", " + deudaRepo.cambiarCuotasPendientes(mes.toString(), hasta, monto)
+                    + " cuotas pendientes cambiadas";
+        }
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CAMBIAR_VALOR", detalle);
         return ValorResponse.de(valor);
     }
 

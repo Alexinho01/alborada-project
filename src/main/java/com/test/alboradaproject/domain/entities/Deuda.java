@@ -2,6 +2,8 @@ package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import org.hibernate.annotations.Check;
 
 import java.time.LocalDate;
@@ -29,7 +31,7 @@ public class Deuda {
     private java.math.BigDecimal monto;
 
     @Column(nullable = false, length = 20)
-    private String estado; // "PENDIENTE", "PAGADO"
+    private String estado; // "PENDIENTE", "PAGADO", "ANULADA"
 
     @Column(name = "mes_ref", length = 7) // Formato "2026-01"
     private String mesRef;
@@ -52,4 +54,10 @@ public class Deuda {
     @ManyToOne
     @JoinColumn(name = "pago_id")
     private Pago pago;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "cobro_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Cobro cobro;
 }

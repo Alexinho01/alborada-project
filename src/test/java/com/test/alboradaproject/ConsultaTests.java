@@ -129,6 +129,7 @@ class ConsultaTests {
         assertThat(extraordinarios(inactivo)).isEmpty();
         assertThat(registroRepo.findAll()).filteredOn(r -> r.getAccion().equals("CREAR_COBRO"))
                 .extracting(RegistroCambio::getDetalle)
+                .extracting(detalle -> detalle.toString().replaceFirst("cobro [0-9]+: ", ""))
                 .containsExactlyInAnyOrder("Campamento de Verano, 15000, unidad " + unidad("Scouts") + ", 1 deudas",
                         "Polerón, 9000, todo el grupo, 2 deudas");
     }
