@@ -311,6 +311,33 @@ class PagoTests {
     }
 
     @Test
+    void alAnularSoloLasCuotasFuturasTomanElValorNuevo() throws Exception {
+        long id = inscribir("2026-05-10", "99000080-8");
+        adelantar(id, "2026-07", "2026-05").andExpect(status().isCreated());
+        Pago pago = pagoRepo.findAll().getFirst();
+        enviar(sesion, "/api/valores", "{\"tipo\": \"CUOTA_MENSUAL\", \"monto\": 8000, \"mes\": \"2026-06\"}")
+                .andExpect(status().isOk());
+
+        anular(sesion, pago.getId(), "Error").andExpect(status().isOk());
+
+        assertThat(cuotas(id)).extracting(Deuda::getMesRef, d -> d.getMonto().intValue()).containsExactlyInAnyOrder(
+                tuple("2026-05", 7000), tuple("2026-06", 8000), tuple("2026-07", 8000));
+        assertThat(pago.getMonto().intValue()).isEqualTo(21000);
+        pagar(id, "2026-05", "2026-06", "2026-07").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.total").value(23000.0));
+    }
+
+    @Test
+    void sinCambioDeValorLaCuotaAnuladaQuedaIgual() throws Exception {
+        long id = inscribir("2026-05-10", "99000080-8");
+        adelantar(id, "2026-06", "2026-05").andExpect(status().isCreated());
+
+        anular(sesion, pagoRepo.findAll().getFirst().getId(), "Error").andExpect(status().isOk());
+
+        assertThat(cuotas(id)).extracting(d -> d.getMonto().intValue()).containsExactly(7000, 7000);
+    }
+
+    @Test
     void primeroSeAnulanLasCuotasMasNuevas() throws Exception {
         long id = inscribir("2026-05-10", "99000080-8");
         pagar(id, "2026-05").andExpect(status().isCreated());

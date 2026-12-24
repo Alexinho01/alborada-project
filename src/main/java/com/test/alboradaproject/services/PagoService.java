@@ -52,6 +52,9 @@ public class PagoService {
     private CobroService cobroService;
 
     @Autowired
+    private ValorService valorService;
+
+    @Autowired
     private RegistroService registroService;
 
     public List<PagoResumenResponse> listar(int pagina) {
@@ -147,9 +150,17 @@ public class PagoService {
             throw error(HttpStatus.CONFLICT, "Primero anula los pagos de las cuotas más nuevas");
         }
 
+        YearMonth actual = YearMonth.now(reloj);
         for (Deuda d : deudas) {
             d.setEstado(PENDIENTE);
             d.setPago(null);
+            // Una cuota de un mes que aún no comienza vuelve con el valor vigente; el pago conserva su total
+            if (d.getTipo() == TipoDeuda.CUOTA_MENSUAL) {
+                YearMonth mes = YearMonth.parse(d.getMesRef());
+                if (mes.isAfter(actual)) {
+                    d.setMonto(valorService.vigente(TipoDeuda.CUOTA_MENSUAL, mes));
+                }
+            }
         }
         pago.setAnuladoPor(usuarioRepo.getReferenceById(operadorId));
         pago.setAnuladoFecha(LocalDateTime.now(reloj));
