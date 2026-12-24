@@ -4,11 +4,15 @@ import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.ApoderadoResponse;
+import com.test.alboradaproject.dto.BeneficiarioResponse;
+import com.test.alboradaproject.dto.EnlaceResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.services.UsuarioService.CuentaApoderado;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
@@ -40,12 +44,19 @@ public class BeneficiarioService {
     @Autowired
     private RegistroService registroService;
 
-    @Transactional
-    public Beneficiario inscribirNuevo(InscripcionRequest datos, Long unidadId, Long apoderadoId,
-                                       Long operadorId, String rol) {
+    @Autowired
+    private UsuarioService usuarioService;
 
+    @Transactional
+    public BeneficiarioResponse inscribirNuevo(InscripcionRequest datos, Long operadorId, String rol) {
+
+        Long unidadId = datos.unidadId();
+        // Antes de buscar cuentas: sin permiso no se puede saber quién tiene una
         if (!puedeInscribir(operadorId, rol, unidadId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso para inscribir en esta unidad");
+        }
+        if (unidadId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La unidad es obligatoria");
         }
         if (!textoValido(datos.nombre()) || !textoValido(datos.rut())) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -53,6 +64,12 @@ public class BeneficiarioService {
         }
         if (datos.direccion() != null && datos.direccion().length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La dirección no puede pasar de 255 caracteres");
+        }
+        if (datos.fechaNacimiento() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento es obligatoria");
+        }
+        if (datos.fechaNacimiento().isAfter(LocalDate.now())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento no puede ser futura");
         }
         String rut = normalizarRut(datos.rut());
         if (rut == null) {
@@ -64,12 +81,8 @@ public class BeneficiarioService {
 
         Unidad unidad = unidadRepo.findById(unidadId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La unidad no existe"));
-        Usuario apoderado = usuarioRepo.findById(apoderadoId).orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El apoderado no existe"));
-        if (!apoderado.isActivo() || apoderado.getRoles().stream()
-                .noneMatch(r -> r.getNombre().equals("ROLE_APODERADO"))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La cuenta elegida no es de un apoderado");
-        }
+        CuentaApoderado cuenta = usuarioService.cuentaApoderado(datos.apoderado(), operadorId, rol);
+        Usuario apoderado = cuenta.usuario();
 
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setNombre(datos.nombre().trim());
@@ -77,7 +90,7 @@ public class BeneficiarioService {
         beneficiario.setFechaNacimiento(datos.fechaNacimiento());
         beneficiario.setDireccion(datos.direccion());
         beneficiario.setUnidad(unidad);
-        beneficiario.setApoderado(apoderado);
+        beneficiario.getApoderados().add(apoderado);
 
         Beneficiario guardado;
         try {
@@ -103,9 +116,13 @@ public class BeneficiarioService {
         }
 
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "INSCRIBIR_BENEFICIARIO",
-                "beneficiario " + guardado.getId() + ", unidad " + unidadId + ", apoderado " + apoderadoId);
+                "beneficiario " + guardado.getId() + ", unidad " + unidadId + ", apoderado " + apoderado.getId());
 
-        return guardado;
+        EnlaceResponse enlace = cuenta.nueva()
+                ? usuarioService.enlazar(apoderado, operadorId, rol)
+                : new EnlaceResponse(null, null);
+        return BeneficiarioResponse.de(guardado, new ApoderadoResponse(
+                apoderado.getNombre(), cuenta.nueva(), enlace.enlace(), enlace.whatsapp()));
     }
 
     // Devuelve 12345678-5, o null si el formato o el dígito verificador (módulo 11) no calzan

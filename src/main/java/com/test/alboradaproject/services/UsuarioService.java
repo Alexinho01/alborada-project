@@ -1,6 +1,8 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Role;
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.EnlaceResponse;
 import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.dto.UsuarioResponse;
@@ -37,6 +39,12 @@ public class UsuarioService {
     @Autowired
     private RegistroService registroService;
 
+    public record CuentaApoderado(Usuario usuario, boolean nueva) {
+    }
+
+    private record Contacto(String nombre, String correo, String telefono) {
+    }
+
     // Devuelve +569XXXXXXXX, o null si no es un celular chileno
     public static String normalizarTelefono(String telefono) {
         String digitos = telefono.replaceAll("[^0-9]", "");
@@ -54,20 +62,9 @@ public class UsuarioService {
 
     @Transactional
     public UsuarioResponse crear(UsuarioRequest datos, Long adminId, String rol) {
-        String correo = vacio(datos.correo()) ? null : datos.correo().toLowerCase(Locale.ROOT);
-        if (datos.nombre().length() > 255 || (correo != null && correo.length() > 255)) {
-            throw error(HttpStatus.BAD_REQUEST, "El nombre y el correo no pueden pasar de 255 caracteres");
-        }
-        String telefono = null;
-        if (!vacio(datos.telefono())) {
-            telefono = normalizarTelefono(datos.telefono());
-            if (telefono == null) {
-                throw error(HttpStatus.BAD_REQUEST, "El teléfono no es un celular válido");
-            }
-        }
-        if (correo == null && telefono == null) {
-            throw error(HttpStatus.BAD_REQUEST, "Ingresa un correo o un teléfono");
-        }
+        Contacto contacto = validarContacto(datos.nombre(), datos.correo(), datos.telefono());
+        String correo = contacto.correo();
+        String telefono = contacto.telefono();
         if (correo != null && usuarioRepo.findByEmail(correo).isPresent()) {
             throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo");
         }
@@ -76,7 +73,7 @@ public class UsuarioService {
         }
 
         Usuario usuario = new Usuario();
-        usuario.setNombre(datos.nombre().trim());
+        usuario.setNombre(contacto.nombre());
         usuario.setEmail(correo);
         usuario.setTelefono(telefono);
         for (String nombre : datos.roles()) {
@@ -89,12 +86,7 @@ public class UsuarioService {
         } else if (datos.roles().stream().anyMatch(r -> r.endsWith("_UNIDAD"))) {
             throw error(HttpStatus.BAD_REQUEST, "Los roles de unidad necesitan una unidad");
         }
-        try {
-            usuarioRepo.saveAndFlush(usuario);
-        } catch (DataIntegrityViolationException e) {
-            // Otra creación simultánea ganó con el mismo correo o teléfono
-            throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo o teléfono");
-        }
+        guardarNuevo(usuario);
 
         registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "CREAR_USUARIO",
                 "usuario " + usuario.getId() + " con roles " + datos.roles());
@@ -105,10 +97,101 @@ public class UsuarioService {
     public EnlaceResponse crearEnlace(Long usuarioId, Long adminId, String rol) {
         Usuario usuario = usuarioRepo.findById(usuarioId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
+        return enlazar(usuario, adminId, rol);
+    }
+
+    // Liga la cuenta del correo o teléfono, o crea una nueva solo con el rol de apoderado
+    @Transactional
+    public CuentaApoderado cuentaApoderado(ApoderadoRequest datos, Long operadorId, String rol) {
+        if (datos == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Faltan los datos del apoderado");
+        }
+        Contacto contacto = validarContacto(datos.nombre(), datos.correo(), datos.telefono());
+        Usuario cuenta = buscarCuenta(contacto);
+        Role apoderado = roleRepo.findByNombre("ROLE_APODERADO").orElseThrow();
+        Usuario operador = usuarioRepo.getReferenceById(operadorId);
+
+        if (cuenta == null) {
+            Usuario nueva = new Usuario();
+            nueva.setNombre(contacto.nombre());
+            nueva.setEmail(contacto.correo());
+            nueva.setTelefono(contacto.telefono());
+            nueva.getRoles().add(apoderado);
+            guardarNuevo(nueva);
+            registroService.registrar(operador, rol, "CREAR_USUARIO",
+                    "usuario " + nueva.getId() + " con roles [ROLE_APODERADO]");
+            return new CuentaApoderado(nueva, true);
+        }
+
+        if (!cuenta.isActivo()) {
+            throw error(HttpStatus.BAD_REQUEST, "La cuenta del apoderado está inactiva");
+        }
+        if (cuenta.getRoles().stream().noneMatch(r -> r.getNombre().equals("ROLE_APODERADO"))) {
+            cuenta.getRoles().add(apoderado);
+            registroService.registrar(operador, rol, "AGREGAR_ROL",
+                    "usuario " + cuenta.getId() + ", rol ROLE_APODERADO");
+        }
+        return new CuentaApoderado(cuenta, false);
+    }
+
+    @Transactional
+    public EnlaceResponse enlazar(Usuario usuario, Long operadorId, String rol) {
         String enlace = enlaceService.crear(usuario);
-        registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "GENERAR_ENLACE",
-                "usuario " + usuarioId);
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "GENERAR_ENLACE",
+                "usuario " + usuario.getId());
         return new EnlaceResponse(enlace, whatsapp(usuario, enlace));
+    }
+
+    private Contacto validarContacto(String nombre, String correo, String telefono) {
+        if (vacio(nombre)) {
+            throw error(HttpStatus.BAD_REQUEST, "El nombre es obligatorio");
+        }
+        String correoLimpio = vacio(correo) ? null : correo.trim().toLowerCase(Locale.ROOT);
+        if (nombre.length() > 255 || (correoLimpio != null && correoLimpio.length() > 255)) {
+            throw error(HttpStatus.BAD_REQUEST, "El nombre y el correo no pueden pasar de 255 caracteres");
+        }
+        String telefonoLimpio = null;
+        if (!vacio(telefono)) {
+            telefonoLimpio = normalizarTelefono(telefono);
+            if (telefonoLimpio == null) {
+                throw error(HttpStatus.BAD_REQUEST, "El teléfono no es un celular válido");
+            }
+        }
+        if (correoLimpio == null && telefonoLimpio == null) {
+            throw error(HttpStatus.BAD_REQUEST, "Ingresa un correo o un teléfono");
+        }
+        return new Contacto(nombre.trim(), correoLimpio, telefonoLimpio);
+    }
+
+    // Los mensajes no dicen qué hay guardado en la cuenta
+    private Usuario buscarCuenta(Contacto contacto) {
+        Usuario porCorreo = contacto.correo() == null ? null
+                : usuarioRepo.findConBloqueoByEmail(contacto.correo()).orElse(null);
+        Usuario porTelefono = contacto.telefono() == null ? null
+                : usuarioRepo.findConBloqueoByTelefono(contacto.telefono()).orElse(null);
+        if (porCorreo != null && porTelefono != null && !porCorreo.getId().equals(porTelefono.getId())) {
+            throw error(HttpStatus.CONFLICT, "El correo y el teléfono son de cuentas distintas");
+        }
+        Usuario cuenta = porCorreo != null ? porCorreo : porTelefono;
+        if (cuenta != null && (distinto(contacto.correo(), cuenta.getEmail())
+                || distinto(contacto.telefono(), cuenta.getTelefono()))) {
+            throw error(HttpStatus.CONFLICT,
+                    "El correo o el teléfono no coincide con el de la cuenta que ya existe");
+        }
+        return cuenta;
+    }
+
+    private static boolean distinto(String ingresado, String guardado) {
+        return ingresado != null && guardado != null && !ingresado.equalsIgnoreCase(guardado);
+    }
+
+    private void guardarNuevo(Usuario usuario) {
+        try {
+            usuarioRepo.saveAndFlush(usuario);
+        } catch (DataIntegrityViolationException e) {
+            // Otra creación simultánea ganó con el mismo correo o teléfono
+            throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo o teléfono");
+        }
     }
 
     private String whatsapp(Usuario usuario, String enlace) {

@@ -109,10 +109,10 @@ public class SesionService {
 
     private Usuario buscar(String usuario) {
         if (usuario.contains("@")) {
-            return usuarioRepo.findParaEntrarByEmail(usuario.trim().toLowerCase(Locale.ROOT)).orElse(null);
+            return usuarioRepo.findConBloqueoByEmail(usuario.trim().toLowerCase(Locale.ROOT)).orElse(null);
         }
         String telefono = UsuarioService.normalizarTelefono(usuario);
-        return telefono == null ? null : usuarioRepo.findParaEntrarByTelefono(telefono).orElse(null);
+        return telefono == null ? null : usuarioRepo.findConBloqueoByTelefono(telefono).orElse(null);
     }
 
     private void sumarIntento(Usuario u) {

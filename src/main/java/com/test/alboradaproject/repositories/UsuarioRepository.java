@@ -12,12 +12,12 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByEmail(String email);
     Optional<Usuario> findByTelefono(String telefono);
 
-    // Con bloqueo para que intentos simultáneos no se salten el límite
+    // Con bloqueo: los cambios simultáneos sobre una cuenta se hacen en fila
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<Usuario> findParaEntrarByEmail(String email);
+    Optional<Usuario> findConBloqueoByEmail(String email);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    Optional<Usuario> findParaEntrarByTelefono(String telefono);
+    Optional<Usuario> findConBloqueoByTelefono(String telefono);
 
     boolean existsByRolesNombre(String nombre);
 }

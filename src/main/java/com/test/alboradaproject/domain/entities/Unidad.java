@@ -2,6 +2,8 @@ package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import java.util.List;
 
 @Entity
@@ -14,6 +16,9 @@ public class Unidad {
 
     private String nombre;
 
+    // Fuera de equals y toString: usuario y unidad se llaman entre sí sin fin
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
     @OneToMany(mappedBy = "unidad")
     private List<Usuario> dirigentes;
 }

@@ -1,6 +1,7 @@
 package com.test.alboradaproject;
 
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.repositories.*;
@@ -19,6 +20,7 @@ import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -26,9 +28,12 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doReturn;
 
 // Sin @Transactional: hacen falta transacciones reales. Se limpia al final.
 @SpringBootTest
@@ -83,18 +88,26 @@ class ConcurrenciaTests {
     void borrar() {
         new TransactionTemplate(transacciones).executeWithoutResult(t -> {
             var hijos = beneficiarioRepo.findAll().stream()
-                    .filter(b -> b.getApoderado().getId().equals(usuario.getId())).toList();
+                    .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             beneficiarioRepo.deleteAll(hijos);
             registroRepo.deleteAll(registroRepo.findAll().stream()
                     .filter(r -> r.getUsuario() != null && r.getUsuario().getId().equals(usuario.getId())).toList());
             enlaceRepo.deleteAll(enlaceRepo.findAll().stream()
-                    .filter(e -> e.getUsuario().getId().equals(usuario.getId())).toList());
+                    .filter(x -> nuevos().contains(x.getUsuario().getId())).toList());
             usuarioRepo.deleteAll(usuarioRepo.findAll().stream()
-                    .filter(u -> "+56900000077".equals(u.getTelefono())).toList());
+                    .filter(u -> "+56900000077".equals(u.getTelefono()) || "+56900000078".equals(u.getTelefono()))
+                    .toList());
             usuarioRepo.deleteById(usuario.getId());
         });
+    }
+
+    // La cuenta de la prueba y las que la prueba creó
+    private List<Long> nuevos() {
+        return usuarioRepo.findAll().stream()
+                .filter(u -> u.getId().equals(usuario.getId()) || "+56900000078".equals(u.getTelefono()))
+                .map(Usuario::getId).toList();
     }
 
     @Test
@@ -123,13 +136,54 @@ class ConcurrenciaTests {
             juntas.await(10, TimeUnit.SECONDS);
             return false;
         }).when(beneficiarioRepo).existsByRut("99000010-7");
-        Long unidadId = unidadRepo.findByNombre("Scouts").orElseThrow().getId();
-
         assertThat(aLaVez(() -> {
-            beneficiarioService.inscribirNuevo(new InscripcionRequest("Niño", "99000010-7", null, null),
-                    unidadId, usuario.getId(), usuario.getId(), "ROLE_ADMIN");
+            beneficiarioService.inscribirNuevo(inscripcion("99000010-7", usuario.getEmail(), null),
+                    usuario.getId(), "ROLE_ADMIN");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void siFallaDespuesDeCrearLaCuentaNoQuedaNada() {
+        beneficiarioService.inscribirNuevo(inscripcion("99000011-5", usuario.getEmail(), null),
+                usuario.getId(), "ROLE_ADMIN");
+        // Sin la consulta previa, el RUT repetido falla con la cuenta nueva ya creada
+        doReturn(false).when(beneficiarioRepo).existsByRut("99000011-5");
+        long enlaces = enlaceRepo.count();
+        long deudas = deudaRepo.count();
+
+        assertThatThrownBy(() -> beneficiarioService.inscribirNuevo(
+                inscripcion("99000011-5", null, "900000078"), usuario.getId(), "ROLE_ADMIN"))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("Ya hay un beneficiario con ese RUT");
+
+        assertThat(usuarioRepo.findByTelefono("+56900000078")).isEmpty();
+        assertThat(enlaceRepo.count()).isEqualTo(enlaces);
+        assertThat(deudaRepo.count()).isEqualTo(deudas);
+    }
+
+    @Test
+    void dosInscripcionesSimultaneasConElMismoApoderadoNuevoNoCreanDosCuentas() throws Exception {
+        CyclicBarrier juntas = new CyclicBarrier(2);
+        doAnswer(llamada -> {
+            juntas.await(10, TimeUnit.SECONDS);
+            return Optional.empty();
+        }).when(usuarioRepo).findConBloqueoByTelefono("+56900000078");
+        AtomicInteger turno = new AtomicInteger();
+        String[] ruts = {"99000012-3", "99000013-1"};
+
+        assertThat(aLaVez(() -> {
+            beneficiarioService.inscribirNuevo(inscripcion(ruts[turno.getAndIncrement()], null, "900000078"),
+                    usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(usuarioRepo.findAll()).filteredOn(u -> "+56900000078".equals(u.getTelefono())).hasSize(1);
+    }
+
+    private InscripcionRequest inscripcion(String rut, String correo, String telefono) {
+        return new InscripcionRequest("Niño", rut, LocalDate.of(2015, 3, 2), null,
+                unidadRepo.findByNombre("Scouts").orElseThrow().getId(),
+                new ApoderadoRequest("Prueba", correo, telefono));
     }
 
     @Test
