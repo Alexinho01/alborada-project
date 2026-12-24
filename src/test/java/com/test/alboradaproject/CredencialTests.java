@@ -31,7 +31,6 @@ import static org.assertj.core.api.Assertions.tuple;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,38 +96,24 @@ class CredencialTests {
     }
 
     @Test
-    void elValorCorregidoRigeSoloConLasDosConfirmaciones() throws Exception {
+    void elValorCambiadoAManoRigeAlTiroSinTocarLoPagado() throws Exception {
         long antes = inscribir("99000093-K", "Scouts");
         long pagado = inscribir("99000094-8", "Scouts");
         Usuario apoderado = usuario("apoderado", "ROLE_APODERADO");
         Usuario anulado = usuario("anulado", "ROLE_APODERADO");
-        MockHttpSession admin = como("ROLE_ADMIN");
         MockHttpSession tesorero = como("ROLE_TESORERO");
         agregarCredencial(tesorero, apoderado).andExpect(status().isCreated());
         agregarCredencial(tesorero, anulado).andExpect(status().isCreated());
         anularCredencial(tesorero, credencialDe(anulado).getId(), "Error").andExpect(status().isOk());
         pagar(pagado, credencialDe(pagado, "2026-04")).andExpect(status().isCreated());
 
-        long valor = proponer(admin, "16000");
-        mvc.perform(get("/api/valores").session(tesorero))
-                .andExpect(jsonPath("$[?(@.id == %d)].pendiente".formatted(valor)).value(true))
-                .andExpect(jsonPath("$[?(@.id == %d)].confirmadoTesorero".formatted(valor)).value(false));
-        confirmar(tesorero, valor, "16000").andExpect(status().isOk())
-                .andExpect(jsonPath("$.pendiente").value(true))
-                .andExpect(jsonPath("$.confirmadoTesorero").value(true))
-                .andExpect(jsonPath("$.confirmadoResponsable").value(false));
-        long aMedias = inscribir("99000095-6", "Scouts");
-        assertThat(montoDe(aMedias)).isEqualTo(14500);
-        assertThat(montoDe(antes)).isEqualTo(14500);
-
-        confirmar(como("ROLE_RESPONSABLE_GRUPO"), valor, "16000").andExpect(status().isOk())
-                .andExpect(jsonPath("$.pendiente").value(false));
-        // En la app cada petición guarda al terminar; aquí se guarda a mano antes de releer
+        cambiar(tesorero, "16000", "Subió la inscripción").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.monto").value(16000))
+                .andExpect(jsonPath("$.desde").value("2026-05-10"));
         entityManager.flush();
         entityManager.clear();
 
         assertThat(montoDe(antes)).isEqualTo(16000);
-        assertThat(montoDe(aMedias)).isEqualTo(16000);
         assertThat(montoDe(pagado)).isEqualTo(14500);
         assertThat(credencialDe(apoderado).getMonto().intValue()).isEqualTo(16000);
         assertThat(credencialDe(anulado).getMonto().intValue()).isEqualTo(14500);
@@ -139,13 +124,22 @@ class CredencialTests {
         assertThat(credencialDe(anulado).getMonto().intValue()).isEqualTo(16000);
 
         assertThat(registroRepo.findAll())
-                .filteredOn(r -> r.getAccion().equals("PROPONER_CREDENCIAL")
-                        || r.getAccion().equals("CONFIRMAR_CREDENCIAL"))
+                .filteredOn(r -> r.getAccion().equals("CAMBIAR_VALOR"))
                 .extracting(r -> r.getUsuario().getNombre(), RegistroCambio::getDetalle)
-                .containsExactlyInAnyOrder(
-                        tuple("role_admin", "credencial 2026: 14500 a 16000"),
-                        tuple("role_tesorero", "credencial 2026: 14500 a 16000"),
-                        tuple("role_responsable_grupo", "credencial 2026: 14500 a 16000, 3 credenciales cambiadas"));
+                .containsExactly(tuple("role_tesorero",
+                        "credencial 2026: 14500 a 16000, 2 credenciales cambiadas: Subió la inscripción"));
+    }
+
+    @Test
+    void dosCambiosElMismoDiaCorrigenLaMismaFila() throws Exception {
+        long id = inscribir("99000093-K", "Scouts");
+        corregir("16000");
+        corregir("15000");
+
+        assertThat(montoDe(id)).isEqualTo(15000);
+        assertThat(valorRepo.findAll()).filteredOn(v -> v.getTipo() == Deuda.TipoDeuda.REGISTRO)
+                .extracting(v -> v.getDesde().toString(), v -> v.getMonto().intValue())
+                .containsExactlyInAnyOrder(tuple("2026-01-01", 14500), tuple("2026-05-10", 15000));
     }
 
     @Test
@@ -217,116 +211,40 @@ class CredencialTests {
     }
 
     @Test
-    void nadieConfirmaLoSuyoNiDaLasDosConfirmaciones() throws Exception {
-        Usuario todo = usuario("todo", "ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO");
-        Usuario doble = usuario("doble", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO");
-        MockHttpSession sesion = entrar(todo, todo.getEmail());
-        cambiarRol(sesion, "ROLE_ADMIN");
-        long valor = proponer(sesion, "16000");
-        for (String rol : new String[]{"ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO"}) {
-            cambiarRol(sesion, rol);
-            confirmar(sesion, valor, "16000").andExpect(status().isConflict())
-                    .andExpect(jsonPath("$.detail").value("Quien propone no puede confirmar"));
-        }
-
-        MockHttpSession otra = entrar(doble, doble.getEmail());
-        cambiarRol(otra, "ROLE_TESORERO");
-        confirmar(otra, valor, "16000").andExpect(status().isOk());
-        confirmar(otra, valor, "16000").andExpect(status().isConflict());
-        confirmar(como("ROLE_TESORERO"), valor, "16000").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Ya está confirmada por ese rol"));
-        cambiarRol(otra, "ROLE_RESPONSABLE_GRUPO");
-        confirmar(otra, valor, "16000").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Una persona no puede dar las dos confirmaciones"));
-    }
-
-    @Test
-    void reemplazarLaPropuestaBorraLasConfirmaciones() throws Exception {
-        MockHttpSession admin = como("ROLE_ADMIN");
-        MockHttpSession tesorero = como("ROLE_TESORERO");
-        long valor = proponer(admin, "16000");
-        confirmar(tesorero, valor, "16000").andExpect(status().isOk());
-
-        reloj.fijar("2026-05-12");
-        assertThat(proponer(admin, "15000")).isEqualTo(valor);
-
-        confirmar(como("ROLE_RESPONSABLE_GRUPO"), valor, "16000").andExpect(status().isConflict());
-        mvc.perform(get("/api/valores").session(tesorero))
-                .andExpect(jsonPath("$[?(@.pendiente == true)].monto").value(15000))
-                .andExpect(jsonPath("$[?(@.pendiente == true)].confirmadoTesorero").value(false));
-        confirmar(tesorero, valor, "15000").andExpect(status().isOk());
-    }
-
-    @Test
-    void lasPropuestasYConfirmacionesFueraDeReglaSeRechazan() throws Exception {
-        MockHttpSession admin = como("ROLE_ADMIN");
+    void elCambioAManoFueraDeReglaSeRechaza() throws Exception {
         MockHttpSession tesorero = como("ROLE_TESORERO");
         for (String malo : new String[]{"0", "-1", "16000.5", "null"}) {
-            enviar(admin, "/api/valores/credencial", "{\"monto\": %s}".formatted(malo)).andExpect(status().isBadRequest());
+            cambiar(tesorero, malo, "Error").andExpect(status().isBadRequest());
         }
-        enviar(admin, "/api/valores/credencial", "{\"monto\": 14500}").andExpect(status().isConflict());
-        confirmar(tesorero, -1, "16000").andExpect(status().isNotFound());
-        Long deSiempre = valorRepo.findAll().stream().filter(v -> v.getPropuestoPor() == null)
-                .findFirst().orElseThrow().getId();
-        confirmar(tesorero, deSiempre, "14500").andExpect(status().isConflict());
-
-        long valor = proponer(admin, "16000");
+        for (String motivo : new String[]{"", "  ", "x".repeat(501)}) {
+            cambiar(tesorero, "16000", motivo).andExpect(status().isBadRequest());
+        }
+        enviar(tesorero, "/api/valores/credencial", "{\"monto\": 16000}").andExpect(status().isBadRequest());
+        cambiar(tesorero, "14500", "Igual").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La credencial ya tiene ese valor"));
         reloj.fijar("2027-02-01");
-        confirmar(tesorero, valor, "16000").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("La temporada de esa propuesta ya terminó"));
-        enviar(admin, "/api/valores/credencial", "{\"monto\": 17000}").andExpect(status().isConflict());
-        reloj.fijar("2027-04-01");
-        confirmar(tesorero, valor, "16000").andExpect(status().isConflict());
-
-        // La misma fila sirve para la propuesta siguiente; confirmada, no se pisa el mismo día
-        corregir("18000");
-        enviar(admin, "/api/valores/credencial", "{\"monto\": 19000}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Ya hay un valor de la credencial con la fecha de hoy, propón mañana"));
+        cambiar(tesorero, "16000", "Febrero").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("En febrero y marzo no se cobra la credencial"));
     }
 
     @Test
-    void cadaRolHaceSoloLoSuyo() throws Exception {
-        long valor = proponer(como("ROLE_ADMIN"), "16000");
-        for (String rol : new String[]{"ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO",
+    void soloElTesoreroYElAdministradorCambianLaCredencial() throws Exception {
+        for (String rol : new String[]{"ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO",
                 "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD", "ROLE_APODERADO"}) {
-            MockHttpSession sesion = como(rol);
-            boolean confirma = rol.equals("ROLE_TESORERO") || rol.equals("ROLE_RESPONSABLE_GRUPO");
-            mvc.perform(get("/api/valores").session(sesion))
-                    .andExpect(confirma || rol.equals("ROLE_ADMIN") ? status().isOk() : status().isForbidden());
-            if (!rol.equals("ROLE_ADMIN")) {
-                enviar(sesion, "/api/valores/credencial", "{\"monto\": 1000}").andExpect(status().isForbidden());
-            }
-            if (!confirma) {
-                confirmar(sesion, valor, "16000").andExpect(status().isForbidden());
-            }
+            cambiar(como(rol), "1000", "No").andExpect(status().isForbidden());
         }
-        enviar(como("ROLE_RESPONSABLE_GRUPO"), "/api/valores",
-                "{\"tipo\": \"CUOTA_MENSUAL\", \"monto\": 8000, \"mes\": \"2027-04\"}").andExpect(status().isForbidden());
-        enviar(new MockHttpSession(), "/api/valores/credencial", "{\"monto\": 1}").andExpect(status().isUnauthorized());
-        confirmar(new MockHttpSession(), valor, "16000").andExpect(status().isUnauthorized());
-
-        mvc.perform(get("/api/valores").session(como("ROLE_TESORERO")))
-                .andExpect(jsonPath("$[0].nombre").doesNotExist())
-                .andExpect(jsonPath("$[0].propuestoPor").doesNotExist());
+        cambiar(new MockHttpSession(), "1000", "No").andExpect(status().isUnauthorized());
+        cambiar(como("ROLE_ADMIN"), "16000", "Sí").andExpect(status().isCreated());
     }
 
     private void corregir(String monto) throws Exception {
-        long valor = proponer(como("ROLE_ADMIN"), monto);
-        confirmar(como("ROLE_TESORERO"), valor, monto).andExpect(status().isOk());
-        confirmar(como("ROLE_RESPONSABLE_GRUPO"), valor, monto).andExpect(status().isOk());
+        cambiar(como("ROLE_ADMIN"), monto, "Corrección").andExpect(status().isCreated());
         entityManager.flush();
         entityManager.clear();
     }
 
-    private long proponer(MockHttpSession sesion, String monto) throws Exception {
-        String cuerpo = enviar(sesion, "/api/valores/credencial", "{\"monto\": %s}".formatted(monto))
-                .andExpect(status().isCreated())
-                .andReturn().getResponse().getContentAsString();
-        return ((Number) com.jayway.jsonpath.JsonPath.read(cuerpo, "$.id")).longValue();
-    }
-
-    private ResultActions confirmar(MockHttpSession sesion, long valorId, String monto) throws Exception {
-        return enviar(sesion, "/api/valores/" + valorId + "/confirmar", "{\"monto\": %s}".formatted(monto));
+    private ResultActions cambiar(MockHttpSession sesion, String monto, String motivo) throws Exception {
+        return enviar(sesion, "/api/valores/credencial", "{\"monto\": %s, \"motivo\": \"%s\"}".formatted(monto, motivo));
     }
 
     private ResultActions pagar(long beneficiarioId, Long deudaId) throws Exception {
@@ -336,12 +254,6 @@ class CredencialTests {
 
     private ResultActions anularPago(long pagoId) throws Exception {
         return enviar(como("ROLE_TESORERO"), "/api/pagos/" + pagoId + "/anular", "{\"motivo\": \"Error\"}");
-    }
-
-    private void cambiarRol(MockHttpSession sesion, String rol) throws Exception {
-        mvc.perform(put("/api/sesion/rol").session(sesion).with(csrf())
-                        .contentType(MediaType.APPLICATION_JSON).content("{\"rol\": \"%s\"}".formatted(rol)))
-                .andExpect(status().isOk());
     }
 
     // La credencial de la temporada 2026

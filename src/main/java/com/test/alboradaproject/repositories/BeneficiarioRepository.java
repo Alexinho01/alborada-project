@@ -32,6 +32,12 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
             where""" + VISIBLE + " order by b.nombre, b.id")
     List<BeneficiarioFila> visibles(boolean todo, Long unidadId, Long apoderadoId, String temporada, LocalDate hoy);
 
+    // Todos, para la planilla; la deuda y la credencial se sacan de las filas de la planilla
+    @Query("""
+            select new com.test.alboradaproject.dto.BeneficiarioFila(b.id, b.nombre, un.nombre, b.activo)
+            from Beneficiario b join b.unidad un""")
+    List<BeneficiarioFila> paraPlanilla();
+
     @Query("select count(b) > 0 from Beneficiario b where b.id = :id and" + VISIBLE)
     boolean esVisible(Long id, boolean todo, Long unidadId, Long apoderadoId);
 

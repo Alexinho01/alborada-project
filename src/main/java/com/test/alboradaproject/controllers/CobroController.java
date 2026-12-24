@@ -3,8 +3,10 @@ package com.test.alboradaproject.controllers;
 import com.test.alboradaproject.dto.*;
 import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.ConsultaService;
+import com.test.alboradaproject.services.PlanillaService;
 import com.test.alboradaproject.services.ValorService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
@@ -37,19 +39,16 @@ public class CobroController {
 
     @PostMapping("/valores/credencial")
     @ResponseStatus(HttpStatus.CREATED)
-    public ValorResponse proponerCredencial(@Valid @RequestBody MontoRequest datos,
-                                            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
-        return valorService.proponerCredencial(datos.monto(), sesion.id(), Sesion.rol(auth));
-    }
-
-    @PostMapping("/valores/{id}/confirmar")
-    public ValorResponse confirmarCredencial(@PathVariable Long id, @Valid @RequestBody MontoRequest datos,
-                                             @AuthenticationPrincipal Sesion sesion, Authentication auth) {
-        return valorService.confirmarCredencial(id, datos.monto(), sesion.id(), Sesion.rol(auth));
+    public ValorResponse cambiarCredencial(@Valid @RequestBody ValorCredencialRequest datos,
+                                           @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return valorService.cambiarCredencial(datos.monto(), datos.motivo(), sesion.id(), Sesion.rol(auth));
     }
 
     @Autowired
     private ConsultaService consultaService;
+
+    @Autowired
+    private PlanillaService planillaService;
 
     @PostMapping("/cobros")
     @ResponseStatus(HttpStatus.CREATED)
@@ -94,6 +93,16 @@ public class CobroController {
     @GetMapping("/credenciales")
     public List<CredencialResponse> credenciales() {
         return consultaService.credenciales();
+    }
+
+    @GetMapping("/credenciales/posibles")
+    public List<OpcionResponse> posiblesCredenciales() {
+        return planillaService.posiblesCredenciales();
+    }
+
+    @GetMapping("/planilla")
+    public PlanillaResponse planilla(@RequestParam(required = false) @Min(2020) @Max(2100) Integer anio) {
+        return planillaService.planilla(anio);
     }
 
     @PostMapping("/credenciales")

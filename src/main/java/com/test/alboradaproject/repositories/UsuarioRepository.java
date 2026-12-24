@@ -1,11 +1,14 @@
 package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.CuentaFila;
+import com.test.alboradaproject.dto.OpcionResponse;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -30,6 +33,26 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
                 'ROLE_RESPONSABLE_UNIDAD', 'ROLE_ASISTENTE_UNIDAD')
             order by u.id""")
     List<Long> idsDirigentesActivos();
+
+    @Query("""
+            select new com.test.alboradaproject.dto.CuentaFila(u.id, u.nombre, u.activo, un.nombre, r.nombre)
+            from Usuario u left join u.unidad un left join u.roles r
+            where u.id in :ids""")
+    List<CuentaFila> cuentas(Collection<Long> ids);
+
+    // Apoderados sin cargo que todavía no tienen la credencial de la temporada
+    @Query("""
+            select new com.test.alboradaproject.dto.OpcionResponse(u.id, u.nombre)
+            from Usuario u
+            where u.activo = true
+              and exists (select 1 from u.roles r where r.nombre = 'ROLE_APODERADO')
+              and not exists (select 1 from u.roles r where r.nombre in ('ROLE_RESPONSABLE_GRUPO',
+                  'ROLE_ASISTENTE_GRUPO', 'ROLE_RESPONSABLE_UNIDAD', 'ROLE_ASISTENTE_UNIDAD'))
+              and not exists (select 1 from Deuda d where d.usuario = u and d.mesRef = :temporada
+                  and d.estado <> 'ANULADA'
+                  and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO)
+            order by u.nombre, u.id""")
+    List<OpcionResponse> sinCredencial(String temporada);
 
     boolean existsByRolesNombre(String nombre);
 }

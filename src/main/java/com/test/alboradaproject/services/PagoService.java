@@ -62,8 +62,9 @@ public class PagoService {
     @Autowired
     private RegistroService registroService;
 
-    public List<PagoResumenResponse> listar(int pagina) {
-        List<PagoResumenResponse> pagos = pagoRepo.listar(PageRequest.of(pagina, 50));
+    public List<PagoResumenResponse> listar(int pagina, Pago.Medio medio) {
+        List<Pago.Medio> medios = medio == null ? List.of(Pago.Medio.values()) : List.of(medio);
+        List<PagoResumenResponse> pagos = pagoRepo.listar(medios, PageRequest.of(pagina, 50));
         // Las deudas de toda la página en una sola consulta
         Map<Long, List<DeudaFila>> deudas = deudaRepo.dePagos(pagos.stream().map(PagoResumenResponse::id).toList())
                 .stream().collect(Collectors.groupingBy(DeudaFila::pagoId));
@@ -86,10 +87,8 @@ public class PagoService {
             throw error(HttpStatus.BAD_REQUEST, "Hay una deuda repetida");
         }
 
-        // Adelantar crea cuotas con el valor vigente
-        if (datos.adelantarHasta() != null) {
-            valorRepo.bloquearValores();
-        }
+        // Un pago no se cruza con un cambio de valor: adelantar crea cuotas y la credencial puede cambiar
+        valorRepo.bloquearValores();
         // La persona se bloquea antes de leer sus deudas, para que no se paguen dos veces
         boolean activo = bloquear(beneficiarioId, usuarioId);
 
@@ -193,7 +192,7 @@ public class PagoService {
 
         // El pago ya no apunta a sus deudas: los ids quedan solo aquí
         registroService.registrar(pago.getAnuladoPor(), rol, "ANULAR_PAGO",
-                "pago " + pagoId + ", deudas " + deudas.stream().map(Deuda::getId).sorted().toList());
+                "pago " + pagoId + ", deudas " + deudas.stream().map(Deuda::getId).sorted().toList() + ": " + motivo);
     }
 
     // Devuelve si la persona está activa

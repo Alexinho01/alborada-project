@@ -295,17 +295,11 @@ class PagoTests {
         anular(sesion, pago, "Se marcó al niño equivocado").andExpect(status().isOk());
 
         assertThat(deudas(id)).extracting(Deuda::getEstado, Deuda::getPago).containsOnly(tuple("PENDIENTE", null));
-        mvc.perform(get("/api/pagos").session(sesion))
-                .andExpect(jsonPath("$[0].total").value(21500.0))
-                .andExpect(jsonPath("$[0].registradoPor").value("tesorero"))
-                .andExpect(jsonPath("$[0].anuladoPor").value("tesorero"))
-                .andExpect(jsonPath("$[0].anuladoFecha").value("2026-05-12T12:00:00"))
-                .andExpect(jsonPath("$[0].anuladoMotivo").value("Se marcó al niño equivocado"))
-                .andExpect(jsonPath("$[0].beneficiarioId").isEmpty())
-                .andExpect(jsonPath("$[0].nombre").isEmpty())
-                .andExpect(jsonPath("$[0].deudas").isEmpty());
+        // Un pago anulado ya no se lista
+        mvc.perform(get("/api/pagos").session(sesion)).andExpect(jsonPath("$").isEmpty());
+        assertThat(pagoRepo.findAll().getFirst().getAnuladoMotivo()).isEqualTo("Se marcó al niño equivocado");
         assertThat(registro("ANULAR_PAGO")).containsExactly("pago " + pago + ", deudas "
-                + deudas(id).stream().map(Deuda::getId).sorted().toList());
+                + deudas(id).stream().map(Deuda::getId).sorted().toList() + ": Se marcó al niño equivocado");
         anular(sesion, pago, "Otra vez").andExpect(status().isConflict());
         pagar(id, "2026-04", "2026-05").andExpect(status().isCreated());
     }
@@ -335,6 +329,27 @@ class PagoTests {
         anular(sesion, pagoRepo.findAll().getFirst().getId(), "Error").andExpect(status().isOk());
 
         assertThat(cuotas(id)).extracting(d -> d.getMonto().intValue()).containsExactly(7000, 7000);
+    }
+
+    @Test
+    void elHistorialSeFiltraPorMedioYTraeLaUnidadSinAnulados() throws Exception {
+        long id = inscribir("2026-05-10", "99000080-8");
+        pagar(id, "2026-05").andExpect(status().isCreated());
+        enviar(sesion, "/api/pagos", "{\"beneficiarioId\": %d, \"deudaIds\": [%d], \"medio\": \"TRANSFERENCIA\"}"
+                .formatted(id, deuda(id, "2026-04").getId())).andExpect(status().isCreated());
+
+        mvc.perform(get("/api/pagos").session(sesion))
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].unidad").value("Scouts"));
+        mvc.perform(get("/api/pagos?medio=EFECTIVO").session(sesion))
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].medio").value("EFECTIVO"))
+                .andExpect(jsonPath("$[0].anuladoPor").doesNotExist());
+        mvc.perform(get("/api/pagos?medio=CHEQUE").session(sesion)).andExpect(status().isBadRequest());
+
+        anular(sesion, deuda(id, "2026-05").getPago().getId(), "Error").andExpect(status().isOk());
+        mvc.perform(get("/api/pagos?medio=EFECTIVO").session(sesion)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/api/pagos").session(sesion)).andExpect(jsonPath("$.length()").value(1));
     }
 
     @Test
@@ -380,8 +395,7 @@ class PagoTests {
 
         mvc.perform(get("/api/pagos").session(sesion))
                 .andExpect(jsonPath("$.length()").value(50))
-                .andExpect(jsonPath("$[0].total").value(1050.0))
-                .andExpect(jsonPath("$[0].anuladoPor").isEmpty());
+                .andExpect(jsonPath("$[0].total").value(1050.0));
         mvc.perform(get("/api/pagos?pagina=1").session(sesion))
                 .andExpect(jsonPath("$.length()").value(1))
                 .andExpect(jsonPath("$[0].total").value(1000.0));

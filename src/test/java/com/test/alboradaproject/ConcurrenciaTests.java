@@ -440,40 +440,15 @@ class ConcurrenciaTests {
     }
 
     @Test
-    void dosConfirmacionesSimultaneasDejanElValorVigente() throws Exception {
-        Long id = inscribirEnMayo("99000080-8");
-        Long valor = proponerCredencial();
-        List<Usuario> quienes = List.of(confirmador("900000077", "ROLE_TESORERO"),
-                confirmador("900000078", "ROLE_RESPONSABLE_GRUPO"));
-        List<String> roles = List.of("ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO");
-        demorar("CONFIRMAR_CREDENCIAL");
-        AtomicInteger turno = new AtomicInteger();
-
-        assertThat(aLaVez(() -> {
-            int i = turno.getAndIncrement();
-            valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), quienes.get(i).getId(), roles.get(i));
-            return HttpStatus.OK;
-        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
-
-        assertThat(valorRepo.findById(valor).orElseThrow().pendiente()).isFalse();
-        assertThat(credencialDe(id).getMonto().intValue()).isEqualTo(16000);
-    }
-
-    @Test
-    void pagarMientrasSeConfirmaCobraElMontoDeLaDeuda() throws Exception {
+    void pagarMientrasCambiaLaCredencialCobraElMontoDeLaDeuda() throws Exception {
         Long id = inscribirEnMayo("99000081-6");
-        Long valor = proponerCredencial();
-        Usuario tesorero = confirmador("900000077", "ROLE_TESORERO");
-        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
-        valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), tesorero.getId(), "ROLE_TESORERO");
         List<Long> credencial = List.of(credencialDe(id).getId());
-        demorar("CONFIRMAR_CREDENCIAL", "_PAGO");
+        demorar("CAMBIAR_VALOR", "_PAGO");
         AtomicInteger turno = new AtomicInteger();
 
         assertThat(aLaVez(() -> {
             if (turno.getAndIncrement() == 0) {
-                valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), responsable.getId(),
-                        "ROLE_RESPONSABLE_GRUPO");
+                cambiarCredencial();
                 return HttpStatus.OK;
             }
             return pagar(id, credencial, null);
@@ -484,18 +459,15 @@ class ConcurrenciaTests {
         BigDecimal total = pagoRepo.findAll().stream()
                 .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).findFirst().orElseThrow().getMonto();
         assertThat(total).isEqualByComparingTo(despues.getMonto());
+        // El registro cuenta la credencial solo si quedó con el monto nuevo
+        String cambiadas = despues.getMonto().intValue() == 16000 ? "1" : "0";
+        assertThat(registroRepo.findAll()).filteredOn(r -> r.getAccion().equals("CAMBIAR_VALOR"))
+                .singleElement().extracting(r -> r.getDetalle())
+                .isEqualTo("credencial 2026: 14500 a 16000, " + cambiadas + " credenciales cambiadas: Alza");
     }
 
-    private Long proponerCredencial() {
-        return valorService.proponerCredencial(BigDecimal.valueOf(16000), usuario.getId(), "ROLE_ADMIN").id();
-    }
-
-    private Usuario confirmador(String telefono, String rol) {
-        Usuario u = new Usuario();
-        u.setNombre("Confirma");
-        u.setTelefono("+56" + telefono);
-        u.getRoles().add(roleRepo.findByNombre(rol).orElseThrow());
-        return usuarioRepo.save(u);
+    private void cambiarCredencial() {
+        valorService.cambiarCredencial(BigDecimal.valueOf(16000), "Alza", usuario.getId(), "ROLE_ADMIN");
     }
 
     private Deuda credencialDe(Long beneficiarioId) {
@@ -525,18 +497,15 @@ class ConcurrenciaTests {
     }
 
     @Test
-    void inscribirMientrasSeConfirmaCobraLaCredencialNueva() throws Exception {
+    void inscribirMientrasCambiaLaCredencialCobraLaNueva() throws Exception {
         reloj.fijar("2026-05-10");
-        Long valor = proponerCredencial();
-        confirmar(valor, confirmador("900000077", "ROLE_TESORERO"), "ROLE_TESORERO");
-        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
-        demorar("INSCRIBIR_BENEFICIARIO", "CONFIRMAR_CREDENCIAL");
+        demorar("INSCRIBIR_BENEFICIARIO", "CAMBIAR_VALOR");
         AtomicInteger turno = new AtomicInteger();
         AtomicLong inscrito = new AtomicLong();
 
         assertThat(aLaVez(() -> {
             if (turno.getAndIncrement() == 0) {
-                confirmar(valor, responsable, "ROLE_RESPONSABLE_GRUPO");
+                cambiarCredencial();
             } else {
                 inscrito.set(beneficiarioService.inscribirNuevo(inscripcion("99000083-2", usuario.getEmail(), null),
                         usuario.getId(), "ROLE_ADMIN").id());
@@ -545,46 +514,6 @@ class ConcurrenciaTests {
         })).containsExactly(HttpStatus.OK, HttpStatus.OK);
 
         assertThat(credencialDe(inscrito.get()).getMonto().intValue()).isEqualTo(16000);
-    }
-
-    @Test
-    void proponerMientrasSeDaLaUltimaConfirmacionDejaPasarSoloUna() throws Exception {
-        reloj.fijar("2026-05-10");
-        Long valor = proponerCredencial();
-        confirmar(valor, confirmador("900000077", "ROLE_TESORERO"), "ROLE_TESORERO");
-        Usuario responsable = confirmador("900000078", "ROLE_RESPONSABLE_GRUPO");
-        demorar("PROPONER_CREDENCIAL", "CONFIRMAR_CREDENCIAL");
-        AtomicInteger turno = new AtomicInteger();
-
-        assertThat(aLaVez(() -> {
-            if (turno.getAndIncrement() == 0) {
-                confirmar(valor, responsable, "ROLE_RESPONSABLE_GRUPO");
-            } else {
-                valorService.proponerCredencial(BigDecimal.valueOf(17000), usuario.getId(), "ROLE_ADMIN");
-            }
-            return HttpStatus.OK;
-        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
-
-        // O rige lo confirmado, o queda pendiente lo nuevo sin confirmaciones
-        var guardado = valorRepo.findById(valor).orElseThrow();
-        assertThat(guardado.getMonto().intValue()).isEqualTo(guardado.pendiente() ? 17000 : 16000);
-        assertThat(guardado.getConfirmadoTesorero() == null).isEqualTo(guardado.pendiente());
-    }
-
-    @Test
-    void dosPropuestasALaVezDejanUna() throws Exception {
-        reloj.fijar("2026-05-10");
-        demorar("PROPONER_CREDENCIAL");
-
-        assertThat(aLaVez(() -> {
-            proponerCredencial();
-            return HttpStatus.OK;
-        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
-        assertThat(valorRepo.findAll()).filteredOn(v -> v.getPropuestoPor() != null).hasSize(1);
-    }
-
-    private void confirmar(Long valor, Usuario quien, String rol) {
-        valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), quien.getId(), rol);
     }
 
     @Test

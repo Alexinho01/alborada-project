@@ -4,6 +4,7 @@ import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.dto.CredencialResponse;
 import com.test.alboradaproject.dto.DeudaFila;
+import com.test.alboradaproject.dto.PlanillaFila;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -149,6 +150,25 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
             order by d.vence, d.id""")
     List<DeudaFila> atrasadas(LocalDate hoy, boolean todo, Long unidadId);
+
+    // Lo que muestra la planilla: las cuotas del año, la credencial de la temporada y esos cobros
+    @Query("""
+            select new com.test.alboradaproject.dto.PlanillaFila(
+                b.id, u.id, d.id, d.tipo, d.mesRef, c.id, d.monto, d.estado, d.vence, p.medio)
+            from Deuda d left join d.beneficiario b left join d.usuario u
+            left join d.cobro c left join d.pago p
+            where d.estado <> 'ANULADA' and (
+                d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL
+                    and d.mesRef >= :primerMes and d.mesRef <= :ultimoMes
+                or d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO and d.mesRef = :temporada
+                or c.id in :cobroIds)
+            order by d.vence, d.id""")
+    List<PlanillaFila> planilla(String primerMes, String ultimoMes, String temporada, Collection<Long> cobroIds);
+
+    @Query("""
+            select distinct substring(d.mesRef, 1, 4) from Deuda d
+            where d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL""")
+    List<String> aniosConCuotas();
 
     @Query("""
             select new com.test.alboradaproject.dto.CredencialResponse(d.id, u.id, u.nombre, d.estado, d.vence)

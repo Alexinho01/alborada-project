@@ -1,5 +1,6 @@
 package com.test.alboradaproject.controllers;
 
+import com.test.alboradaproject.domain.entities.Pago.Medio;
 import com.test.alboradaproject.dto.AnulacionRequest;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.PagoResponse;
@@ -24,8 +25,9 @@ public class PagoController {
     private PagoService pagoService;
 
     @GetMapping
-    public List<PagoResumenResponse> listar(@RequestParam(defaultValue = "0") @Min(0) int pagina) {
-        return pagoService.listar(pagina);
+    public List<PagoResumenResponse> listar(@RequestParam(defaultValue = "0") @Min(0) int pagina,
+                                            @RequestParam(required = false) Medio medio) {
+        return pagoService.listar(pagina, medio);
     }
 
     @PostMapping

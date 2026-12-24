@@ -215,9 +215,9 @@ class CobroTests {
 
         mvc.perform(get("/api/valores").session(sesion))
                 .andExpect(jsonPath("$.length()").value(3))
-                .andExpect(jsonPath("$[0].mes").value("2027-04"))
+                .andExpect(jsonPath("$[0].desde").value("2027-04-01"))
                 .andExpect(jsonPath("$[0].monto").value(8500.0))
-                .andExpect(jsonPath("$[2].mes").value("2026-01"));
+                .andExpect(jsonPath("$[2].desde").value("2026-01-01"));
         assertThat(registroRepo.findAll())
                 .filteredOn(r -> r.getAccion().equals("CAMBIAR_VALOR"))
                 .extracting(RegistroCambio::getDetalle)

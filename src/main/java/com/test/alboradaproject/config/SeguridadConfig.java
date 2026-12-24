@@ -33,12 +33,8 @@ public class SeguridadConfig {
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/valores")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN", "ROLE_RESPONSABLE_GRUPO")
-                        // La corrección de la credencial: uno propone y otros dos confirman
-                        .requestMatchers(HttpMethod.POST, "/api/valores/credencial").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/valores/*/confirmar")
-                        .hasAnyAuthority("ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO")
                         .requestMatchers("/api/valores/**", "/api/credenciales/**", "/api/pagos/**",
-                                "/api/cobros/**")
+                                "/api/cobros/**", "/api/planilla")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
                         .anyRequest().authenticated())
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepo))
