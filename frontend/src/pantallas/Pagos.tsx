@@ -11,6 +11,7 @@ import ConPersonas from '../componentes/ConPersonas'
 import { Exclamacion, Visto } from '../componentes/Iconos'
 import ListaDeudas from '../componentes/ListaDeudas'
 import Pagina from '../componentes/Pagina'
+import SaldoAFavor from '../componentes/SaldoAFavor'
 import { fecha, fechaCorta, mes, mesCorto, monto } from '../formato'
 import { cuantasAtrasadas, estadoDeCuenta, historial, nombreCorto, queSePago, ultimasCuotas, type ConDeudas, type Pago } from '../resumen'
 import type { Deuda } from '../tipos'
@@ -179,6 +180,7 @@ export default function Pagos() {
               <Seccion titulo="Por pagar" ref={porPagar}>
                 <PorPagar vistas={vistas} />
               </Seccion>
+              <SaldoAFavor personas={vistas} />
               {pagos.length > 0 && (
                 <Seccion titulo="Historial" ref={anteriores}>
                   <Historial pagos={pagos} />

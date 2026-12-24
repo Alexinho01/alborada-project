@@ -6,10 +6,12 @@ import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { api, type ErrorApi } from '../../api'
+import type { Saldo } from '../../beneficios'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, mesSolo, monto } from '../../formato'
-import { clave, nombreMedio, porPagar, sumar, type Medio, type Persona, type Planilla } from '../../planilla'
+import UsarSaldo from '../../componentes/tesorero/UsarSaldo'
+import { clave, mediosDirectos, nombreMedio, porPagar, sumar, type MedioDirecto, type Persona, type Planilla } from '../../planilla'
 import { concepto, suma } from '../../resumen'
 import type { Deuda } from '../../tipos'
 import { useCarga } from '../../useCarga'
@@ -39,7 +41,10 @@ function Elegir({ personas }: { personas: Persona[] }) {
                   <b>{p.nombre}</b>
                   <span className="s">{detalle(p)}</span>
                 </span>
-                <span className="s">{debe ? `${monto(debe)} por pagar` : 'Al día'}</span>
+                <span className="s debe">
+                  {debe ? `${monto(debe)} por pagar` : 'Al día'}
+                  {p.saldo > 0 && <b>{monto(p.saldo)} de saldo</b>}
+                </span>
               </Link>
             </li>
           )
@@ -71,10 +76,12 @@ interface FormaProps {
   deudas: Deuda[]
   valores: Valor[]
   marcada: number
+  // El propio y los de sus hermanos, solo los que tienen
+  saldos: Omit<Saldo, 'unidad'>[]
   recargar: () => void
 }
 
-function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
+function Forma({ persona, deudas, valores, marcada, saldos, recargar }: FormaProps) {
   const irA = useNavigate()
   const hoy = hoyEnChile()
   const anio = hoy.slice(0, 4)
@@ -90,7 +97,9 @@ function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
     return new Set([...inicial.map((d) => d.id), ...(pedida ? conAnteriores(pedida) : [])])
   })
   const [hasta, setHasta] = useState('')
-  const [medio, setMedio] = useState<Medio>()
+  const [medio, setMedio] = useState<MedioDirecto>()
+  // Sin elegir, se propone el propio
+  const [elegido, setElegido] = useState<number>()
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
@@ -105,6 +114,10 @@ function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
   const marcadas = pendientes.filter((d) => elegidas.has(d.id))
   const total = suma(marcadas) + sumar(porCrear(hasta).map(valorDe))
   const cuantas = marcadas.length + porCrear(hasta).length
+  const de = saldos.find((s) => s.beneficiarioId === (elegido ?? persona.beneficiarioId))
+  const usado = Math.min(de?.saldo ?? 0, total)
+  const falta = total - usado
+  const listo = cuantas > 0 && (!falta || !!medio)
 
   function marcar(d: Deuda, si: boolean) {
     const nuevas = new Set(elegidas)
@@ -122,7 +135,7 @@ function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
   }
 
   async function guardar() {
-    if (enCurso.current || !cuantas || !medio) return
+    if (enCurso.current || !listo) return
     enCurso.current = true
     setEnviando(true)
     setError('')
@@ -132,9 +145,12 @@ function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
         usuarioId: persona.beneficiarioId ? null : persona.usuarioId,
         deudaIds: marcadas.map((d) => d.id),
         adelantarHasta: hasta || null,
-        medio,
+        ...(falta > 0 && { medio }),
+        ...(usado > 0 && { saldoDe: de!.beneficiarioId, saldoUsado: usado }),
       })
-      irA('/pagos', { state: { aviso: `Pago de ${monto(pago.total)} registrado a ${persona.nombre}.` } })
+      const resto = pago.total - usado
+      const conSaldo = usado > 0 ? `: ${monto(usado)} con saldo${resto > 0 && medio ? ` y ${monto(resto)} en ${nombreMedio[medio].toLowerCase()}` : ''}` : ''
+      irA('/pagos', { state: { aviso: `Pago de ${monto(pago.total)} registrado a ${persona.nombre}${conSaldo}.` } })
     } catch (e) {
       setError((e as ErrorApi).message)
       enCurso.current = false
@@ -181,38 +197,63 @@ function Forma({ persona, deudas, valores, marcada, recargar }: FormaProps) {
             />
           )}
         </section>
-        <section className="caja">
-          <h3 id="como-paga">Cómo paga</h3>
-          <div className="medio" role="group" aria-labelledby="como-paga">
-            {(Object.keys(nombreMedio) as Medio[]).map((m) => (
-              <button key={m} type="button" aria-pressed={medio === m} onClick={() => setMedio(m)}>
-                {nombreMedio[m]}
-              </button>
-            ))}
-          </div>
-        </section>
+        {persona.beneficiarioId && <UsarSaldo persona={persona.beneficiarioId} saldos={saldos} elegido={de?.beneficiarioId} elegir={setElegido} />}
+        {(!total || falta > 0) && (
+          <section className="caja">
+            <h3 id="como-paga">{usado ? `Cómo paga los ${monto(falta)} que faltan` : 'Cómo paga'}</h3>
+            <div className="medio" role="group" aria-labelledby="como-paga">
+              {mediosDirectos.map((m) => (
+                <button key={m} type="button" aria-pressed={medio === m} onClick={() => setMedio(m)}>
+                  {nombreMedio[m]}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
       </div>
       <aside className="total">
         <span>Total</span>
         <p className="n">{monto(total)}</p>
-        <p role="status">{cuantas ? `${cuantas} ${cuantas > 1 ? 'cobros marcados' : 'cobro marcado'}${medio ? `, en ${nombreMedio[medio].toLowerCase()}` : ''}` : 'Marca lo que paga'}</p>
+        <p role="status">{cuantas ? `${cuantas} ${cuantas > 1 ? 'cobros marcados' : 'cobro marcado'}${medio && falta > 0 ? `, ${usado ? 'el resto ' : ''}en ${nombreMedio[medio].toLowerCase()}` : ''}` : 'Marca lo que paga'}</p>
+        {usado > 0 && (
+          <dl>
+            <div>
+              <dt>Con saldo</dt>
+              <dd>{monto(usado)}</dd>
+            </div>
+            <div>
+              <dt>{falta ? 'Paga ahora' : 'No paga nada más'}</dt>
+              <dd>{falta ? monto(falta) : ''}</dd>
+            </div>
+            <div>
+              <dt>Saldo que queda</dt>
+              <dd>{monto(de!.saldo - usado)}</dd>
+            </div>
+          </dl>
+        )}
         {error && (
           <div role="alert">
             <Banner status="error" title={error} />
           </div>
         )}
-        <Button variant="primary" label="Registrar pago" isDisabled={!cuantas || !medio} isLoading={enviando} onClick={guardar} />
-        {cuantas > 0 && !medio && <span>Falta elegir cómo paga.</span>}
+        <Button variant="primary" label="Registrar pago" isDisabled={!listo} isLoading={enviando} onClick={guardar} />
+        {cuantas > 0 && !listo && <span>Falta elegir cómo paga.</span>}
       </aside>
     </div>
   )
 }
 
 function DeBeneficiario({ persona, valores, marcada }: { persona: Persona; valores: Valor[]; marcada: number }) {
-  const { datos, error, reintentar } = useCarga<Deuda[]>(`/api/beneficiarios/${persona.beneficiarioId}/deudas`)
-  if (error) return <Fallo mensaje={error} reintentar={reintentar} />
-  if (!datos) return <Cargando />
-  return <Forma persona={persona} deudas={datos} valores={valores} marcada={marcada} recargar={reintentar} />
+  const deudas = useCarga<Deuda[]>(`/api/beneficiarios/${persona.beneficiarioId}/deudas`)
+  const saldos = useCarga<FormaProps['saldos']>(`/api/saldos/disponibles?beneficiarioId=${persona.beneficiarioId}`)
+  const recargar = () => {
+    deudas.reintentar()
+    saldos.reintentar()
+  }
+  const error = deudas.error || saldos.error
+  if (error) return <Fallo mensaje={error} reintentar={recargar} />
+  if (!deudas.datos || !saldos.datos) return <Cargando />
+  return <Forma persona={persona} deudas={deudas.datos} valores={valores} marcada={marcada} saldos={saldos.datos} recargar={recargar} />
 }
 
 export default function RegistrarPago() {
@@ -264,7 +305,7 @@ export default function RegistrarPago() {
       ) : persona.beneficiarioId ? (
         <DeBeneficiario key={clave(persona)} persona={persona} valores={valores.datos} marcada={marcada} />
       ) : (
-        <Forma key={clave(persona)} persona={persona} deudas={credenciales(persona)} valores={valores.datos} marcada={marcada} recargar={planilla.reintentar} />
+        <Forma key={clave(persona)} persona={persona} deudas={credenciales(persona)} valores={valores.datos} marcada={marcada} saldos={[]} recargar={planilla.reintentar} />
       )}
     </>
   )

@@ -118,6 +118,8 @@
 .pc-total { display: flex; justify-content: space-between; padding-block: 14px; border-top: 2px solid var(--color-text-primary); font-size: 1.375rem; }
 
 .pc-pagos { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 64px; align-items: start; }
+.pc-pagos .sf { margin-bottom: 40px; }
+.pc-pagos .sf h2 { font-size: 1.625rem; }
 .pc-cobros { display: grid; gap: 12px; margin-top: 32px; }
 .pc-panel { display: grid; gap: 6px; padding: 28px; border-radius: 10px; background: light-dark(#fae2e0, #2e1a17); }
 .pc .pc-panel-monto { line-height: 1.08; font-size: 3.375rem; color: var(--color-text-accent); }

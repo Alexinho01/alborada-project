@@ -113,7 +113,7 @@ export default function EditarCobro() {
   const unidades = useCarga<Unidad[]>('/api/unidades')
   const planilla = useCarga<Planilla>('/api/planilla')
   const cobros = useCarga(pedirCobros)
-  const cobro = cobros.datos?.find((c) => String(c.id) === id)
+  const cobro = cobros.datos?.find((c) => String(c.id) === id && !c.beneficio)
   const error = unidades.error || planilla.error || cobros.error
 
   return (

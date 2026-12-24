@@ -11,7 +11,7 @@ import { nombreRol, type Sesion } from '../tipos'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Boleta, Casa, Credencial, Diario, Grupo, Rayas, Tarjeta } from './Iconos'
+import { Ajustes, Boleta, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Tarjeta } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
@@ -21,6 +21,7 @@ const paginas = [
   { ruta: '/beneficiarios', nombre: 'Beneficiarios', corto: 'Personas', icono: Grupo },
   { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
   { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },
+  { ruta: '/beneficios', nombre: 'Beneficios', icono: Entrada },
   { ruta: '/valores', nombre: 'Valores', icono: Ajustes },
 ]
 // En celular caben estas cuatro; lo demás va en Más

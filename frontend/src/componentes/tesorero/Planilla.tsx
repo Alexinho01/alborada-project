@@ -17,14 +17,16 @@ export function NombreUnidad({ nombre }: { nombre: string }) {
   )
 }
 
+const marcas = { EFECTIVO: ['ef', 'Efec.'], TRANSFERENCIA: ['tr', 'Transf.'], SALDO: ['sa', 'Saldo'] }
+
 function Celda({ deuda, persona, que }: { deuda: DeudaPlanilla | undefined; persona: Persona; que: string }) {
   if (!deuda) return <span className="ce no" role="img" aria-label="Sin cobro">–</span>
   if (deuda.estado === 'PAGADO') {
-    const efectivo = deuda.medio === 'EFECTIVO'
+    const [clase, corto] = marcas[deuda.medio ?? 'TRANSFERENCIA']
     return (
-      <span className={`ce ${efectivo ? 'ef' : 'tr'}`}>
+      <span className={`ce ${clase}`}>
         {deuda.monto.toLocaleString('es-CL')}
-        <small>{efectivo ? 'Efec.' : 'Transf.'}</small>
+        <small>{corto}</small>
       </span>
     )
   }
@@ -48,7 +50,7 @@ interface Props {
 
 export default function Planilla({ datos, grupos, cobros, totales, general }: Props) {
   const meses = Array.from({ length: 12 }, (_, i) => `${datos.anio}-${String(i + 1).padStart(2, '0')}`)
-  const columnas = meses.length + cobros.length + 5
+  const columnas = meses.length + cobros.length + 6
   const credencial = (d: DeudaPlanilla) => d.tipo === 'REGISTRO'
   const cuota = (d: DeudaPlanilla) => d.tipo === 'CUOTA_MENSUAL'
 
@@ -73,6 +75,9 @@ export default function Planilla({ datos, grupos, cobros, totales, general }: Pr
         </td>
         <td className="r" data-l="Atrasado">
           <b className={atrasado ? 'rojo' : undefined}>{monto(atrasado)}</b>
+        </td>
+        <td className="r" data-l="Saldo">
+          <b>{monto(sumar(personas.map((p) => p.saldo)))}</b>
         </td>
         {cobros.map((c) => (
           <td key={c.id} data-l={c.motivo}>
@@ -101,6 +106,9 @@ export default function Planilla({ datos, grupos, cobros, totales, general }: Pr
             </th>
             <th scope="col" className="r">
               Atrasado
+            </th>
+            <th scope="col" className="r">
+              Saldo
             </th>
             {cobros.map((c) => (
               <th key={c.id} scope="col" className="cb">
@@ -138,6 +146,9 @@ export default function Planilla({ datos, grupos, cobros, totales, general }: Pr
                 </td>
                 <td className="r" data-l="Atrasado">
                   {p.tipo === 'BENEFICIARIO' || p.atrasado ? <b className={p.atrasado ? 'rojo' : undefined}>{monto(p.atrasado)}</b> : <span className="s">–</span>}
+                </td>
+                <td className="r" data-l="Saldo">
+                  {p.beneficiarioId ? <b>{monto(p.saldo)}</b> : <span className="s">–</span>}
                 </td>
                 {cobros.map((c) => (
                   <td key={c.id} data-l={c.motivo}>

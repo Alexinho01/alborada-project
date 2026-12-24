@@ -4,6 +4,7 @@ import ConPersonas from '../componentes/ConPersonas'
 import Franja from '../componentes/Franja'
 import ListaPorPagar from '../componentes/ListaPorPagar'
 import { useApoderado } from '../componentes/MarcoApoderado'
+import SaldoAFavor from '../componentes/SaldoAFavor'
 import { fechaBreve, monto } from '../formato'
 import { estadoDeCuenta, historial, mesEnChile, queSePago, suma, type Pago } from '../resumen'
 import { TodosLosCobros } from './Pagos'
@@ -66,6 +67,7 @@ export default function PagosAncho() {
           return (
             <div className="pc-sec pc-pagos">
               <div>
+                <SaldoAFavor personas={vistas} />
                 <div className="pc-cab">
                   <h2>Lo que has pagado</h2>
                   {pagos.length > 0 && (

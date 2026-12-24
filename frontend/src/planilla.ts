@@ -2,8 +2,11 @@
 import { suma } from './resumen'
 import type { Deuda } from './tipos'
 
-export type Medio = 'EFECTIVO' | 'TRANSFERENCIA'
-export const nombreMedio: Record<Medio, string> = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia' }
+// Con qué paga alguien en el momento; SALDO lo pone el servidor cuando el saldo cubre todo
+export type MedioDirecto = 'EFECTIVO' | 'TRANSFERENCIA'
+export type Medio = MedioDirecto | 'SALDO'
+export const nombreMedio: Record<Medio, string> = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia', SALDO: 'Saldo' }
+export const mediosDirectos: MedioDirecto[] = ['EFECTIVO', 'TRANSFERENCIA']
 
 export interface DeudaPlanilla {
   id: number
@@ -24,6 +27,7 @@ export interface Persona {
   tipo: 'BENEFICIARIO' | 'DIRIGENTE' | 'APODERADO'
   activo: boolean
   atrasado: number
+  saldo: number
   deudas: DeudaPlanilla[]
 }
 
@@ -39,7 +43,7 @@ export interface Planilla {
   anio: number
   anios: number[]
   temporada: string
-  cobros: { id: number; motivo: string; unidad: string | null }[]
+  cobros: { id: number; motivo: string; unidad: string | null; beneficio: boolean }[]
   personas: Persona[]
   reparto: Reparto[]
 }
@@ -53,6 +57,7 @@ export interface Cobro {
   deudas: number
   pagadas: number
   anulado: boolean
+  beneficio: boolean
 }
 
 export interface PagoHecho {
@@ -60,6 +65,7 @@ export interface PagoHecho {
   fecha: string
   total: number
   medio: Medio
+  saldoUsado: number
   beneficiarioId: number | null
   usuarioId: number | null
   nombre: string

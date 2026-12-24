@@ -38,10 +38,11 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
             from Beneficiario b join b.unidad un""")
     List<BeneficiarioFila> paraPlanilla();
 
-    // Hermanos: comparten un apoderado. Uno mismo también cuenta
+    // Hermanos: comparten un apoderado. Uno mismo siempre cuenta, aunque no tenga apoderado
     @Query("""
-            select distinct h.id from Beneficiario b join b.apoderados a, Beneficiario h join h.apoderados x
-            where b.id = :id and x = a""")
+            select distinct h.id from Beneficiario h left join h.apoderados x
+            where h.id = :id
+               or x.id in (select a.id from Beneficiario b join b.apoderados a where b.id = :id)""")
     List<Long> conSusHermanos(Long id);
 
     @Query("select count(b) > 0 from Beneficiario b where b.id = :id and" + VISIBLE)

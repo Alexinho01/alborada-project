@@ -334,6 +334,18 @@ class BeneficioTests {
     }
 
     @Test
+    void sinApoderadoVinculadoTambienUsaSuPropioSaldo() throws Exception {
+        cargar(ana, 7000).andExpect(status().isCreated());
+        cargar(beto, 7000).andExpect(status().isCreated());
+        entityManager.createNativeQuery("delete from beneficiarios_apoderados where beneficiario_id = " + ana)
+                .executeUpdate();
+        entityManager.clear();
+
+        mvc.perform(get("/api/saldos/disponibles?beneficiarioId=" + ana).session(tesorero))
+                .andExpect(jsonPath("$[*].nombre").value(org.hamcrest.Matchers.contains("Ana")));
+    }
+
+    @Test
     void elSaldoDeUnHermanoSirveYElDeUnAjenoNo() throws Exception {
         cargar(beto, 7000).andExpect(status().isCreated());
         cargar(ana, 1000).andExpect(status().isCreated());

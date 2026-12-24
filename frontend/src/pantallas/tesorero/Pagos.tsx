@@ -10,7 +10,10 @@ import { queSePago } from '../../resumen'
 import { useAviso } from '../../useAviso'
 
 const POR_PAGINA = 50
-const filtros: [Medio | '', string][] = [['', 'Todos'], ['TRANSFERENCIA', 'Transferencia'], ['EFECTIVO', 'Efectivo']]
+const filtros: [Medio | '', string][] = [['', 'Todos'], ['TRANSFERENCIA', 'Transferencia'], ['EFECTIVO', 'Efectivo'], ['SALDO', 'Saldo']]
+
+const conQue = (p: PagoHecho) =>
+  p.saldoUsado > 0 && p.medio !== 'SALDO' ? `${monto(p.saldoUsado)} con saldo y ${monto(p.total - p.saldoUsado)} en ${nombreMedio[p.medio].toLowerCase()}` : nombreMedio[p.medio]
 
 export default function Pagos() {
   const [medio, setMedio] = useState<Medio | ''>('')
@@ -98,7 +101,7 @@ export default function Pagos() {
                   </th>
                   <td>{queSePago(p.deudas as Parameters<typeof queSePago>[0], anio)}</td>
                   <td className="s">{fechaBreve(p.fecha, anio)}</td>
-                  <td className="s iz">{nombreMedio[p.medio]}</td>
+                  <td className="s iz">{conQue(p)}</td>
                   <td className="r mto">
                     <b>{monto(p.total)}</b>
                   </td>

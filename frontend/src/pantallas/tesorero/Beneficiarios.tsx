@@ -84,6 +84,10 @@ function Contenido({ datos, listo }: { datos: Datos; listo: (aviso: string) => v
               Transferencia
             </span>
             <span>
+              <i className="ce sa" />
+              Saldo
+            </span>
+            <span>
               <i className="ce de" />
               Debe
             </span>

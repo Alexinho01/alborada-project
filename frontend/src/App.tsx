@@ -29,6 +29,10 @@ const RegistrarPago = lazy(() => import('./pantallas/tesorero/RegistrarPago'))
 const Cobros = lazy(() => import('./pantallas/tesorero/Cobros'))
 const EditarCobro = lazy(() => import('./pantallas/tesorero/EditarCobro'))
 const Valores = lazy(() => import('./pantallas/tesorero/Valores'))
+const Beneficios = lazy(() => import('./pantallas/tesorero/Beneficios'))
+const EditarBeneficio = lazy(() => import('./pantallas/tesorero/EditarBeneficio'))
+const AnotarVentas = lazy(() => import('./pantallas/tesorero/AnotarVentas'))
+const CargarSaldo = lazy(() => import('./pantallas/tesorero/CargarSaldo'))
 
 const conPlata = (rol?: string) => rol === 'ROLE_TESORERO' || rol === 'ROLE_ADMIN'
 
@@ -110,6 +114,11 @@ export default function App() {
         <Route path="/cobros" element={soloTesorero(<Cobros />)} />
         <Route path="/cobros/nuevo" element={soloTesorero(<EditarCobro />)} />
         <Route path="/cobros/:id/corregir" element={soloTesorero(<EditarCobro />)} />
+        <Route path="/beneficios" element={soloTesorero(<Beneficios />)} />
+        <Route path="/beneficios/nuevo" element={soloTesorero(<EditarBeneficio />)} />
+        <Route path="/beneficios/:id" element={soloTesorero(<AnotarVentas />)} />
+        <Route path="/beneficios/:id/corregir" element={soloTesorero(<EditarBeneficio />)} />
+        <Route path="/beneficios/saldos/cargar" element={soloTesorero(<CargarSaldo />)} />
         <Route path="/valores" element={soloTesorero(<Valores />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
         <Route path="/noticias" element={<>{sesion && <Noticias sesion={sesion} />}</>} />

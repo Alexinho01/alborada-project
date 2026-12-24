@@ -46,6 +46,7 @@ export const Visto = trazo(<path d="m5 13 4 4L19 7" />)
 export const Exclamacion = trazo(<path d="M12 6v8M12 18v.01" />)
 export const Tarjeta = trazo(<path d="M3 7h18v12H3zM3 11h18M7 15h4" />)
 export const Boleta = trazo(<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />)
+export const Entrada = trazo(<path d="M3 8h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4zM14 8v10" />)
 export const Ajustes = trazo(
   <>
     <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />

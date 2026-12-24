@@ -5,7 +5,8 @@ import { Cargando, Fallo } from '../../componentes/Estados'
 import Dia from '../../componentes/tesorero/Dia'
 import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, mesCorto, mesSolo, monto } from '../../formato'
-import { pedirCobros } from '../../pedirCobros'
+import type { Saldo } from '../../beneficios'
+import { pedirBeneficios, pedirCobros } from '../../pedirCobros'
 import { deudasDe, pagado, porPagar, sumar, sumarReparto, type PagoHecho, type Planilla } from '../../planilla'
 import { queSePago } from '../../resumen'
 import { coloresDeUnidad } from '../../tema/unidades'
@@ -22,18 +23,6 @@ function Seccion({ titulo, clase, al, children }: { titulo: string; clase?: stri
       </div>
       {children}
     </section>
-  )
-}
-
-function Parte({ titulo, total }: { titulo: string; total: number }) {
-  return (
-    <Seccion titulo={titulo}>
-      <div className="caja parte">
-        <p className="n">{monto(total)}</p>
-        <p className="s">Un tercio de las cuotas pagadas (*)</p>
-        <p className="s nota-parte">Los gastos todavía no se anotan</p>
-      </div>
-    </Seccion>
   )
 }
 
@@ -54,7 +43,7 @@ function Plazos() {
   const { datos, error, reintentar } = useCarga(pedirCobros)
   const hoy = hoyEnChile()
   const proximos = datos
-    ?.filter((c) => !c.anulado && c.vence >= hoy)
+    ?.filter((c) => !c.anulado && c.vence >= hoy && !(c.beneficio && !c.deudas))
     .sort((a, b) => a.vence.localeCompare(b.vence))
     .slice(0, 2)
   return (
@@ -117,9 +106,82 @@ function Ultimos() {
   )
 }
 
+function DineroDelGrupo({ cuotas, anio }: { cuotas: number; anio: number }) {
+  const { datos, error, reintentar } = useCarga(pedirBeneficios)
+  // Lo obligatorio de los beneficios no se reparte en tercios
+  const obligatorio = sumar(datos?.filter((b) => !b.anulado && b.vence.startsWith(String(anio))).map((b) => b.alGrupo) ?? [])
+
+  return (
+    <Seccion titulo="Dinero del grupo">
+      <div className="caja">
+        {error ? (
+          <Fallo mensaje={error} reintentar={reintentar} />
+        ) : !datos ? (
+          <Cargando />
+        ) : (
+          <>
+            <p className="n grande">{monto(cuotas + obligatorio)}</p>
+            <div className="li">
+              <span>Un tercio de las cuotas (*)</span>
+              <b>{monto(cuotas)}</b>
+            </div>
+            <div className="li">
+              <span>Lo obligatorio de los beneficios</span>
+              <b>{monto(obligatorio)}</b>
+            </div>
+          </>
+        )}
+      </div>
+    </Seccion>
+  )
+}
+
+function Formacion({ total }: { total: number }) {
+  return (
+    <Seccion titulo="Dinero para formación">
+      <div className="caja">
+        <p className="n grande">{monto(total)}</p>
+        <div className="li">
+          <span>Un tercio de las cuotas (*)</span>
+          <b>{monto(total)}</b>
+        </div>
+        <div className="li">
+          <span>Gastos</span>
+          <span className="s">Todavía no se anotan</span>
+        </div>
+      </div>
+    </Seccion>
+  )
+}
+
+function SaldoGuardado() {
+  const { datos, error, reintentar } = useCarga<Saldo[]>('/api/saldos')
+
+  return (
+    <Seccion titulo="Saldo de los beneficiarios">
+      <div className="caja">
+        {error ? (
+          <Fallo mensaje={error} reintentar={reintentar} />
+        ) : !datos ? (
+          <Cargando />
+        ) : (
+          <>
+            <p className="n grande">{monto(sumar(datos.map((s) => s.saldo)))}</p>
+            <p className="s">Está guardado para sus pagos. No es dinero del grupo.</p>
+            <Link className="lk" to="/beneficios?ver=saldos">
+              Ver de quién es
+            </Link>
+          </>
+        )}
+      </div>
+    </Seccion>
+  )
+}
+
 function Resumen({ datos }: { datos: Planilla }) {
   const total = sumarReparto(datos.reparto)
   const deudas = deudasDe(datos.personas)
+  const beneficios = new Set(datos.cobros.filter((c) => c.beneficio).map((c) => c.id))
   const mesActual = hoyEnChile().slice(0, 7)
   const delMes = deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes === mesActual)
   const pagadas = delMes.filter((d) => d.estado === 'PAGADO').length
@@ -134,13 +196,13 @@ function Resumen({ datos }: { datos: Planilla }) {
 
   return (
     <div className="g">
+      <div className="arriba">
       <Seccion titulo={`Total de cuotas ${datos.anio}`}>
         <div className="caja burdeo">
           <p className="n">{monto(total.total)}</p>
-          <p className="bajada">Se reparte entre grupo, formación y unidades</p>
           <div className="li">
             <span>Cobros extraordinarios</span>
-            <b>{monto(pagado(deudas.filter((d) => d.tipo === 'BENEFICIOS')))}</b>
+            <b>{monto(pagado(deudas.filter((d) => d.tipo === 'BENEFICIOS' && !beneficios.has(d.cobroId!))))}</b>
           </div>
           <div className="li">
             <span>Credenciales, para la Asociación</span>
@@ -148,8 +210,10 @@ function Resumen({ datos }: { datos: Planilla }) {
           </div>
         </div>
       </Seccion>
-      <Parte titulo="Dinero del grupo" total={total.grupo} />
-      <Parte titulo="Dinero para formación" total={total.formacion} />
+      <DineroDelGrupo cuotas={total.grupo} anio={datos.anio} />
+      <Formacion total={total.formacion} />
+      <SaldoGuardado />
+      </div>
       <Seccion
         titulo="Dinero de cada unidad"
         clase="dos"

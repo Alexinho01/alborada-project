@@ -14,7 +14,9 @@ import { useAviso } from '../../useAviso'
 import { useCarga } from '../../useCarga'
 
 export default function Cobros() {
-  const { datos, error, reintentar } = useCarga(pedirCobros)
+  const { datos: todos, error, reintentar } = useCarga(pedirCobros)
+  // Los beneficios se ven en su sección
+  const datos = todos?.filter((c) => !c.beneficio)
   const [aviso, setAviso] = useAviso()
   const [anulando, setAnulando] = useState<Cobro>()
   const hoy = hoyEnChile()
