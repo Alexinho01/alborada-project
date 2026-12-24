@@ -1,0 +1,131 @@
+package com.test.alboradaproject.services;
+
+import com.test.alboradaproject.domain.entities.Role;
+import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.SesionResponse;
+import com.test.alboradaproject.repositories.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.nio.charset.StandardCharsets;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+
+@Service
+public class SesionService {
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private RegistroService registroService;
+
+    @Autowired
+    private EnlaceService enlaceService;
+
+    private final PasswordEncoder encoder;
+
+    // Se compara contra este hash cuando no hay cuenta, para tardar lo mismo
+    private final String hashFalso;
+
+    public SesionService(PasswordEncoder encoder) {
+        this.encoder = encoder;
+        this.hashFalso = encoder.encode(UUID.randomUUID().toString());
+    }
+
+    // noRollbackFor: el contador de intentos se guarda aunque se responda con error
+    @Transactional(noRollbackFor = ResponseStatusException.class)
+    public SesionResponse entrar(String usuario, String contrasena) {
+        Usuario u = buscar(usuario);
+        if (u == null || u.getContrasena() == null || !u.isActivo() || u.getRoles().isEmpty()) {
+            encoder.matches(contrasena, hashFalso);
+            throw datosIncorrectos();
+        }
+        if (u.getBloqueadoHasta() != null && u.getBloqueadoHasta().isAfter(LocalDateTime.now())) {
+            // Sin esto, responder más rápido delata que la cuenta existe
+            encoder.matches(contrasena, hashFalso);
+            throw datosIncorrectos();
+        }
+        if (!encoder.matches(contrasena, u.getContrasena())) {
+            sumarIntento(u);
+            throw datosIncorrectos();
+        }
+
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
+        List<String> roles = u.getRoles().stream().map(Role::getNombre).sorted().toList();
+        String rol = roles.contains(u.getUltimoRol()) ? u.getUltimoRol() : roles.getFirst();
+        registroService.registrar(u, rol, "ENTRAR", null);
+        return SesionResponse.de(u, rol);
+    }
+
+    @Transactional(readOnly = true)
+    public boolean contrasenaVigente(Long usuarioId, String contrasena) {
+        return encoder.matches(contrasena, usuarioRepo.findById(usuarioId).orElseThrow().getContrasena());
+    }
+
+    @Transactional(readOnly = true)
+    public SesionResponse ver(Long usuarioId, String rol) {
+        return SesionResponse.de(usuarioRepo.findById(usuarioId).orElseThrow(), rol);
+    }
+
+    @Transactional
+    public SesionResponse cambiarRol(Long usuarioId, String rolActual, String rolNuevo) {
+        Usuario u = usuarioRepo.findById(usuarioId).orElseThrow();
+        if (u.getRoles().stream().noneMatch(r -> r.getNombre().equals(rolNuevo))) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes ese rol");
+        }
+        u.setUltimoRol(rolNuevo);
+        registroService.registrar(u, rolActual, "CAMBIAR_ROL", "a " + rolNuevo);
+        return SesionResponse.de(u, rolNuevo);
+    }
+
+    @Transactional
+    public void salir(Long usuarioId, String rol) {
+        registroService.registrar(usuarioRepo.getReferenceById(usuarioId), rol, "SALIR", null);
+    }
+
+    @Transactional
+    public Long crearContrasena(String codigo, String contrasena) {
+        // BCrypt solo admite 72 bytes; ñ y tildes ocupan 2
+        if (contrasena.codePointCount(0, contrasena.length()) < 8
+                || contrasena.getBytes(StandardCharsets.UTF_8).length > 72) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "La contraseña debe tener al menos 8 caracteres y no ser demasiado larga (máximo 72 bytes)");
+        }
+        Usuario u = enlaceService.usar(codigo);
+        u.setContrasena(encoder.encode(contrasena));
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
+        registroService.registrar(u, null, "CREAR_CONTRASENA", null);
+        return u.getId();
+    }
+
+    private Usuario buscar(String usuario) {
+        if (usuario.contains("@")) {
+            return usuarioRepo.findParaEntrarByEmail(usuario.trim().toLowerCase(Locale.ROOT)).orElse(null);
+        }
+        String telefono = UsuarioService.normalizarTelefono(usuario);
+        return telefono == null ? null : usuarioRepo.findParaEntrarByTelefono(telefono).orElse(null);
+    }
+
+    private void sumarIntento(Usuario u) {
+        u.setIntentosFallidos(u.getIntentosFallidos() + 1);
+        if (u.getIntentosFallidos() >= 5) {
+            u.setIntentosFallidos(0);
+            u.setBloqueadoHasta(LocalDateTime.now().plusMinutes(15));
+            registroService.registrar(u, null, "BLOQUEAR_CUENTA", "5 intentos fallidos");
+        }
+    }
+
+    private ResponseStatusException datosIncorrectos() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED,
+                "Datos incorrectos o cuenta bloqueada. Si fallaste 5 veces, espera 15 minutos.");
+    }
+}
