@@ -127,6 +127,10 @@ public class UsuarioService {
             throw error(HttpStatus.BAD_REQUEST, "La cuenta del apoderado está inactiva");
         }
         if (cuenta.getRoles().stream().noneMatch(r -> r.getNombre().equals("ROLE_APODERADO"))) {
+            // Sin último rol se entra con el primero por orden alfabético, y el de apoderado pasaría adelante
+            if (cuenta.getUltimoRol() == null) {
+                cuenta.setUltimoRol(cuenta.getRoles().stream().map(Role::getNombre).sorted().findFirst().orElse(null));
+            }
             cuenta.getRoles().add(apoderado);
             registroService.registrar(operador, rol, "AGREGAR_ROL",
                     "usuario " + cuenta.getId() + ", rol ROLE_APODERADO");
@@ -163,20 +167,18 @@ public class UsuarioService {
         return new Contacto(nombre.trim(), correoLimpio, telefonoLimpio);
     }
 
-    // Los mensajes no dicen qué hay guardado en la cuenta
     private Usuario buscarCuenta(Contacto contacto) {
         Usuario porCorreo = contacto.correo() == null ? null
                 : usuarioRepo.findConBloqueoByEmail(contacto.correo()).orElse(null);
         Usuario porTelefono = contacto.telefono() == null ? null
                 : usuarioRepo.findConBloqueoByTelefono(contacto.telefono()).orElse(null);
-        if (porCorreo != null && porTelefono != null && !porCorreo.getId().equals(porTelefono.getId())) {
-            throw error(HttpStatus.CONFLICT, "El correo y el teléfono son de cuentas distintas");
-        }
         Usuario cuenta = porCorreo != null ? porCorreo : porTelefono;
-        if (cuenta != null && (distinto(contacto.correo(), cuenta.getEmail())
+        boolean dosCuentas = porCorreo != null && porTelefono != null
+                && !porCorreo.getId().equals(porTelefono.getId());
+        // Un solo mensaje: distinguir los casos revelaría si un dato ajeno tiene cuenta
+        if (dosCuentas || cuenta != null && (distinto(contacto.correo(), cuenta.getEmail())
                 || distinto(contacto.telefono(), cuenta.getTelefono()))) {
-            throw error(HttpStatus.CONFLICT,
-                    "El correo o el teléfono no coincide con el de la cuenta que ya existe");
+            throw error(HttpStatus.CONFLICT, "El correo y el teléfono no corresponden a una misma cuenta");
         }
         return cuenta;
     }

@@ -15,6 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +39,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.endsWith;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.doThrow;
 
 // Sin @Transactional: hacen falta transacciones reales. Se limpia al final.
 @SpringBootTest
@@ -268,6 +270,38 @@ class ConcurrenciaTests {
             enlaceService.usar(codigo);
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.BAD_REQUEST);
+    }
+
+    @Test
+    void generarUnEnlaceMientrasSeUsaElAnteriorDejaUnoSoloVivo() throws Exception {
+        // Varias vueltas porque el cruce depende de los tiempos; un interbloqueo haría fallar la llamada
+        for (int i = 0; i < 20; i++) {
+            String anterior = enlaceService.crear(usuario).split("codigo=")[1];
+            CyclicBarrier juntas = new CyclicBarrier(2);
+            AtomicInteger turno = new AtomicInteger();
+
+            assertThat(aLaVez(() -> {
+                boolean usa = turno.getAndIncrement() == 0;
+                juntas.await(10, TimeUnit.SECONDS);
+                if (usa) {
+                    enlaceService.usar(anterior);
+                } else {
+                    usuarioService.crearEnlace(usuario.getId(), usuario.getId(), "ROLE_ADMIN");
+                }
+                return HttpStatus.OK;
+            })).contains(HttpStatus.OK).isSubsetOf(HttpStatus.OK, HttpStatus.BAD_REQUEST);
+            assertThat(enlaceRepo.findByUsuarioAndUsadoFalse(usuario)).hasSize(1);
+        }
+    }
+
+    @Test
+    void otraRestriccionDeLaBaseNoSeConfundeConElRutRepetido() {
+        doThrow(new DataIntegrityViolationException("otra restricción"))
+                .when(beneficiarioRepo).saveAndFlush(any());
+
+        assertThatThrownBy(() -> beneficiarioService.inscribirNuevo(
+                inscripcion("99000016-6", usuario.getEmail(), null), usuario.getId(), "ROLE_ADMIN"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 
     private List<Object> aLaVez(Callable<HttpStatus> accion) throws Exception {

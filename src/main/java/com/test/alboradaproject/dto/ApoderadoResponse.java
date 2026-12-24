@@ -1,5 +1,15 @@
 package com.test.alboradaproject.dto;
 
-// enlace y whatsapp vienen solo cuando la cuenta se acaba de crear
-public record ApoderadoResponse(Long id, String nombre, boolean cuentaNueva, String enlace, String whatsapp) {
+import com.test.alboradaproject.domain.entities.Usuario;
+
+// enlace y whatsapp vienen solo con una cuenta nueva; aviso, solo con una que ya existía
+public record ApoderadoResponse(Long id, String nombre, boolean cuentaNueva, String enlace, String whatsapp,
+                                String aviso) {
+
+    public static ApoderadoResponse de(Usuario apoderado, boolean nueva, EnlaceResponse enlace) {
+        String aviso = nueva ? null
+                : "Confirma con el apoderado que puede entrar. Si no puede, pide un enlace al administrador";
+        return new ApoderadoResponse(apoderado.getId(), apoderado.getNombre(), nueva,
+                enlace.enlace(), enlace.whatsapp(), aviso);
+    }
 }

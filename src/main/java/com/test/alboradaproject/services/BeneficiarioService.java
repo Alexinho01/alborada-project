@@ -96,8 +96,11 @@ public class BeneficiarioService {
         try {
             guardado = beneficiarioRepo.saveAndFlush(beneficiario);
         } catch (DataIntegrityViolationException e) {
-            // Otra inscripción simultánea ganó con el mismo RUT
-            throw rutRepetido();
+            // Otra inscripción simultánea ganó con el mismo RUT. La base nombra la columna: "(rut)"
+            if (e.getMostSpecificCause().getMessage().contains("(rut)")) {
+                throw rutRepetido();
+            }
+            throw e;
         }
 
         LocalDate hoy = LocalDate.now();
@@ -121,8 +124,7 @@ public class BeneficiarioService {
         EnlaceResponse enlace = cuenta.nueva()
                 ? usuarioService.enlazar(apoderado, operadorId, rol)
                 : new EnlaceResponse(null, null);
-        return BeneficiarioResponse.de(guardado, new ApoderadoResponse(
-                apoderado.getId(), apoderado.getNombre(), cuenta.nueva(), enlace.enlace(), enlace.whatsapp()));
+        return BeneficiarioResponse.de(guardado, ApoderadoResponse.de(apoderado, cuenta.nueva(), enlace));
     }
 
     // Devuelve 12345678-5, o null si el formato o el dígito verificador (módulo 11) no calzan

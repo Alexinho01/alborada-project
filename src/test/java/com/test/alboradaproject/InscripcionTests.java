@@ -19,6 +19,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
@@ -76,6 +78,7 @@ class InscripcionTests {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.apoderado.nombre").value("Ramona Inventada"))
                 .andExpect(jsonPath("$.apoderado.cuentaNueva").value(true))
+                .andExpect(jsonPath("$.apoderado.aviso").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         String enlace = JsonPath.read(respuesta, "$.apoderado.enlace");
         String whatsapp = JsonPath.read(respuesta, "$.apoderado.whatsapp");
@@ -114,7 +117,8 @@ class InscripcionTests {
                     .andExpect(jsonPath("$.apoderado.nombre").value(cuenta.getNombre()))
                     .andExpect(jsonPath("$.apoderado.cuentaNueva").value(false))
                     .andExpect(jsonPath("$.apoderado.enlace").isEmpty())
-                    .andExpect(jsonPath("$.apoderado.whatsapp").isEmpty());
+                    .andExpect(jsonPath("$.apoderado.whatsapp").isEmpty())
+                    .andExpect(jsonPath("$.apoderado.aviso").isNotEmpty());
         }
 
         assertThat(usuarioRepo.count()).isEqualTo(usuarios);
@@ -145,18 +149,20 @@ class InscripcionTests {
         usuario("uno@prueba.invalid", "+56900000013", "ROLE_APODERADO");
         Usuario soloCorreo = usuario("dos@prueba.invalid", null, "ROLE_APODERADO");
 
-        inscribir(admin, "99000024-7", "\"nombre\": \"A\", \"correo\": \"dos@prueba.invalid\", \"telefono\": \"900000013\"")
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("El correo y el teléfono son de cuentas distintas"));
-        String[] unoNoCalza = {
+        // Dos cuentas distintas, o un dato que no calza con la cuenta: la respuesta es la misma
+        String[] casos = {
+                "\"correo\": \"dos@prueba.invalid\", \"telefono\": \"900000013\"",
                 "\"correo\": \"uno@prueba.invalid\", \"telefono\": \"900000099\"",
                 "\"correo\": \"nadie@prueba.invalid\", \"telefono\": \"900000013\""};
-        for (String contacto : unoNoCalza) {
-            String respuesta = inscribir(admin, "99000024-7", "\"nombre\": \"A\", " + contacto)
+        Set<String> respuestas = new HashSet<>();
+        for (String contacto : casos) {
+            respuestas.add(inscribir(admin, "99000024-7", "\"nombre\": \"A\", " + contacto)
                     .andExpect(status().isConflict())
-                    .andReturn().getResponse().getContentAsString();
-            assertThat(respuesta).doesNotContain("uno@", "900000013");
+                    .andExpect(jsonPath("$.detail")
+                            .value("El correo y el teléfono no corresponden a una misma cuenta"))
+                    .andReturn().getResponse().getContentAsString());
         }
+        assertThat(respuestas).hasSize(1);
 
         inscribir(admin, "99000024-7", "\"nombre\": \"A\", \"correo\": \"dos@prueba.invalid\", \"telefono\": \"900000014\"")
                 .andExpect(status().isCreated());
@@ -193,6 +199,27 @@ class InscripcionTests {
                     .andExpect(jsonPath("$.detail").value(caso[1]));
         }
         assertThat(usuarioRepo.findByTelefono("+56900000015")).isEmpty();
+    }
+
+    @Test
+    void sinUnidadEs400() throws Exception {
+        enviar(admin, """
+                {"nombre": "A", "rut": "99000050-6", "fechaNacimiento": "2015-03-02",
+                 "apoderado": {"nombre": "A", "telefono": "900000015"}}
+                """)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("La unidad es obligatoria"));
+    }
+
+    @Test
+    void unDirigenteQueNuncaEligioRolSigueEntrandoConElSuyo() throws Exception {
+        usuario("dirigente@prueba.invalid", null, "ROLE_RESPONSABLE_UNIDAD").setUnidad(unidad("Scouts"));
+
+        inscribir(admin, "99000050-6", "\"nombre\": \"A\", \"correo\": \"dirigente@prueba.invalid\"")
+                .andExpect(status().isCreated());
+
+        login("dirigente@prueba.invalid").andExpect(status().isOk())
+                .andExpect(jsonPath("$.rol").value("ROLE_RESPONSABLE_UNIDAD"));
     }
 
     @Test

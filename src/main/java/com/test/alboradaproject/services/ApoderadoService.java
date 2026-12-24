@@ -47,8 +47,7 @@ public class ApoderadoService {
         EnlaceResponse enlace = cuenta.nueva()
                 ? usuarioService.enlazar(apoderado, operadorId, rol)
                 : new EnlaceResponse(null, null);
-        return new ApoderadoResponse(apoderado.getId(), apoderado.getNombre(), cuenta.nueva(),
-                enlace.enlace(), enlace.whatsapp());
+        return ApoderadoResponse.de(apoderado, cuenta.nueva(), enlace);
     }
 
     @Transactional
@@ -62,20 +61,6 @@ public class ApoderadoService {
         }
         beneficiario.getApoderados().removeIf(a -> a.getId().equals(apoderadoId));
         registrar(operadorId, rol, "QUITAR_APODERADO", beneficiarioId, apoderadoId);
-    }
-
-    // Solo para cuentas sin estrenar y sin otros roles: así un dirigente no puede tomar una cuenta ajena
-    @Transactional
-    public EnlaceResponse enlace(Long beneficiarioId, Long apoderadoId, Long operadorId, String rol) {
-        Beneficiario beneficiario = beneficiario(beneficiarioId, operadorId, rol);
-        // Se bloquea antes de cargar los apoderados, para leer la contraseña al día
-        Usuario cuenta = usuarioRepo.findConBloqueoById(apoderadoId).orElse(null);
-        if (cuenta == null || !ligado(beneficiario, apoderadoId) || !cuenta.isActivo()
-                || cuenta.getContrasena() != null || cuenta.getRoles().size() != 1
-                || !cuenta.getRoles().iterator().next().getNombre().equals("ROLE_APODERADO")) {
-            throw error(HttpStatus.CONFLICT, "Pide el enlace al administrador");
-        }
-        return usuarioService.enlazar(cuenta, operadorId, rol);
     }
 
     // A un dirigente se le responde igual si el beneficiario no existe o es de otra unidad
