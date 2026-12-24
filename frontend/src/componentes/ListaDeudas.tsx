@@ -10,7 +10,7 @@ function estado(d: Deuda) {
   if (d.estado === 'VENCIDA') return <Badge variant="warning" label="Vencida" />
   if (d.estado === 'ANULADA') return <Badge label="Anulada" />
   if (d.atrasada) return <Badge variant="error" label="Atrasada" />
-  return <Badge variant="info" label="Pendiente" />
+  return <Badge variant="warning" label="Pendiente" />
 }
 
 // La credencial es por temporada; lo demás, por mes

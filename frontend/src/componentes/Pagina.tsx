@@ -8,7 +8,7 @@ export default function Pagina({ titulo, children }: { titulo: string; children:
     <Layout height="auto" contentWidth={640}>
       <LayoutContent>
         <VStack gap={4}>
-          <Heading level={1}>{titulo}</Heading>
+          <Heading level={1} color="accent">{titulo}</Heading>
           {children}
         </VStack>
       </LayoutContent>

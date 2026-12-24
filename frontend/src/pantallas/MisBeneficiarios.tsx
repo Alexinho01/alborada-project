@@ -8,6 +8,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { Cargando, Fallo } from '../componentes/Estados'
 import ListaDeudas from '../componentes/ListaDeudas'
 import Pagina from '../componentes/Pagina'
+import Unidad from '../componentes/Unidad'
 import { monto } from '../formato'
 import type { Beneficiario, Deuda } from '../tipos'
 import { useCarga } from '../useCarga'
@@ -32,7 +33,7 @@ function Tarjeta({ b }: { b: Beneficiario }) {
             <Text as="h2" type="large" weight="bold">
               {b.nombre}
             </Text>
-            <Text type="supporting">{b.unidad + (b.activo ? '' : ' (inactivo)')}</Text>
+            <Unidad nombre={b.unidad} nota={b.activo ? '' : ' (inactivo)'} />
             <HStack gap={2} wrap="wrap" align="center">
               <Badge variant={b.credencialPagada ? 'success' : 'warning'} label={b.credencialPagada ? 'Credencial pagada' : 'Credencial no pagada'} />
               {b.deudaPendiente !== null && (
