@@ -43,6 +43,13 @@ public class Deuda {
     private LocalDate vence;
 
     // La deuda es de un beneficiario o de un usuario, nunca de ambos
+    public static final String CREDENCIAL_VENCIDA = "La credencial de esa temporada ya venció";
+
+    // No se guarda: la credencial sin pagar al pasar su plazo deja de cobrarse y ya no es deuda
+    public static boolean credencialVencida(TipoDeuda tipo, String estado, LocalDate vence, LocalDate hoy) {
+        return tipo == TipoDeuda.REGISTRO && estado.equals("PENDIENTE") && vence.isBefore(hoy);
+    }
+
     @ManyToOne
     @JoinColumn(name = "beneficiario_id")
     private Beneficiario beneficiario;

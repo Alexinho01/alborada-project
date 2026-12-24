@@ -247,9 +247,10 @@ class ConsultaTests {
                     .andExpect(jsonPath("$[?(@.usuarioId == %d)].estado".formatted(dirigente.getId())).value("PENDIENTE"))
                     .andExpect(jsonPath("$[?(@.usuarioId == %d)].vence".formatted(dirigente.getId())).value("2027-01-31"));
         }
-        // En febrero sigue la temporada recién terminada
+        // En febrero sigue a la vista la temporada recién terminada, ya vencida
         reloj.fijar("2027-02-10");
-        assertThat(ids(como("ROLE_TESORERO"), "/api/credenciales", "usuarioId")).contains(dirigente.getId());
+        mvc.perform(get("/api/credenciales").session(como("ROLE_TESORERO")))
+                .andExpect(jsonPath("$[?(@.usuarioId == %d)].estado".formatted(dirigente.getId())).value("VENCIDA"));
     }
 
     @Test
@@ -315,7 +316,7 @@ class ConsultaTests {
     }
 
     @Test
-    void laCuotaSeAtrasaDesdeElDia16YLaListaVaDeMayorAMenor() throws Exception {
+    void laCuotaSeAtrasaDesdeElDia16YLaCredencialVencidaNoEsAtraso() throws Exception {
         long poco = inscribir("99000090-5", "Scouts");
         long mucho = inscribir("99000091-3", "Lobatos", "900000032");
         cobrar(como("ROLE_TESORERO"), "Campamento", "15000", "2026-05-15", "\"unidadId\": " + unidad("Lobatos"))
@@ -342,11 +343,20 @@ class ConsultaTests {
         ver(sesion, poco).andExpect(jsonPath("$[?(@.atrasada == true)].mes").value("2026-05"))
                 .andExpect(jsonPath("$[?(@.atrasada == false)].motivo").value("Credencial"));
 
-        // La credencial se atrasa desde el 1 de febrero, también la de un dirigente
+        // La credencial sin pagar vence el 1 de febrero: no es un atraso ni suma
         reloj.fijar("2027-02-01");
-        assertThat(ids(sesion, "/api/atrasados", "usuarioId")).contains(dirigente.getId());
-        MockHttpSession responsable = comoDirigente("ROLE_RESPONSABLE_UNIDAD", "Scouts");
-        assertThat(ids(responsable, "/api/atrasados", "usuarioId")).containsOnlyNulls();
+        assertThat(ids(sesion, "/api/atrasados", "beneficiarioId")).containsExactlyInAnyOrder(poco, mucho);
+        mvc.perform(get("/api/atrasados").session(sesion))
+                .andExpect(jsonPath("$[*].deudas[?(@.tipo == 'REGISTRO')]").isEmpty());
+        mvc.perform(get("/api/beneficiarios").session(sesion))
+                .andExpect(jsonPath("$[?(@.id == %d)].deudaPendiente".formatted(mucho)).value(22000.0))
+                .andExpect(jsonPath("$[?(@.id == %d)].credencialPagada".formatted(mucho)).value(false));
+        ver(sesion, poco)
+                .andExpect(jsonPath("$[?(@.motivo == 'Credencial')].estado").value("VENCIDA"))
+                .andExpect(jsonPath("$[?(@.motivo == 'Credencial')].atrasada").value(false));
+        mvc.perform(get("/api/mis-deudas").session(entrar(dirigente, dirigente.getEmail())))
+                .andExpect(jsonPath("$[0].estado").value("VENCIDA"))
+                .andExpect(jsonPath("$[0].atrasada").value(false));
     }
 
     @Test

@@ -1,5 +1,7 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Deuda;
+import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.dto.*;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
@@ -43,7 +45,8 @@ public class ConsultaService {
     public List<BeneficiarioResumenResponse> beneficiarios(Long operadorId, String rol) {
         Alcance alcance = alcance(operadorId, rol);
         boolean sinMontos = rol.equals("ROLE_ASISTENTE_UNIDAD");
-        return beneficiarioRepo.visibles(alcance.todo(), alcance.unidadId(), alcance.apoderadoId(), temporada())
+        return beneficiarioRepo.visibles(alcance.todo(), alcance.unidadId(), alcance.apoderadoId(),
+                        temporada(), LocalDate.now(reloj))
                 .stream()
                 .map(b -> new BeneficiarioResumenResponse(b.id(), b.nombre(), b.unidad(), b.activo(),
                         b.credencialesPagadas() > 0,
@@ -78,7 +81,12 @@ public class ConsultaService {
     }
 
     public List<CredencialResponse> credenciales() {
-        return deudaRepo.credenciales(temporada());
+        LocalDate hoy = LocalDate.now(reloj);
+        return deudaRepo.credenciales(temporada()).stream()
+                .map(c -> Deuda.credencialVencida(TipoDeuda.REGISTRO, c.estado(), c.vence(), hoy)
+                        ? new CredencialResponse(c.deudaId(), c.usuarioId(), c.nombre(), "VENCIDA", c.vence())
+                        : c)
+                .toList();
     }
 
     public List<AtrasadoResponse> atrasados(Long operadorId, String rol) {
@@ -88,9 +96,7 @@ public class ConsultaService {
         Alcance alcance = alcance(operadorId, rol);
         LocalDate hoy = LocalDate.now(reloj);
         return deudaRepo.atrasadas(hoy, alcance.todo(), alcance.unidadId()).stream()
-                // Un beneficiario y un usuario pueden tener el mismo número
-                .collect(Collectors.groupingBy(d -> (d.beneficiarioId() != null ? "b" : "u") + d.personaId(),
-                        LinkedHashMap::new, Collectors.toList()))
+                .collect(Collectors.groupingBy(DeudaFila::beneficiarioId, LinkedHashMap::new, Collectors.toList()))
                 .values().stream()
                 .map(filas -> atrasado(filas, hoy))
                 .sorted(Comparator.comparing(AtrasadoResponse::total).reversed()
@@ -100,7 +106,7 @@ public class ConsultaService {
 
     private AtrasadoResponse atrasado(List<DeudaFila> filas, LocalDate hoy) {
         DeudaFila primera = filas.getFirst();
-        return new AtrasadoResponse(primera.beneficiarioId(), primera.usuarioId(), primera.persona(), primera.unidad(),
+        return new AtrasadoResponse(primera.beneficiarioId(), primera.beneficiario(), primera.unidad(),
                 filas.stream().map(DeudaFila::monto).reduce(BigDecimal.ZERO, BigDecimal::add),
                 filas.stream().map(d -> DeudaDetalleResponse.de(d, hoy)).toList());
     }

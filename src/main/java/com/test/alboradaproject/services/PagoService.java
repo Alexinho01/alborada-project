@@ -21,6 +21,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.Month;
 import java.time.YearMonth;
@@ -95,6 +96,11 @@ public class PagoService {
         }
         if (marcadas.stream().anyMatch(d -> !d.getEstado().equals(PENDIENTE))) {
             throw error(HttpStatus.CONFLICT, "Una de las deudas ya está pagada");
+        }
+        LocalDate hoy = LocalDate.now(reloj);
+        if (marcadas.stream()
+                .anyMatch(d -> Deuda.credencialVencida(d.getTipo(), d.getEstado(), d.getVence(), hoy))) {
+            throw error(HttpStatus.CONFLICT, Deuda.CREDENCIAL_VENCIDA);
         }
         Map<Long, Deuda> aPagar = new TreeMap<>();
         marcadas.forEach(d -> aPagar.put(d.getId(), d));

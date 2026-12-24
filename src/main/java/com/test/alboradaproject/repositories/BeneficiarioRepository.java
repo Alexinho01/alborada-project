@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -24,10 +25,12 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
                 (select count(c) from Deuda c where c.beneficiario = b and c.mesRef = :temporada
                     and c.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
                     and c.estado = 'PAGADO'),
-                (select sum(p.monto) from Deuda p where p.beneficiario = b and p.estado = 'PENDIENTE'))
+                (select sum(p.monto) from Deuda p where p.beneficiario = b and p.estado = 'PENDIENTE'
+                    and (p.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
+                        or p.vence >= :hoy)))
             from Beneficiario b join b.unidad un
             where""" + VISIBLE + " order by b.nombre, b.id")
-    List<BeneficiarioFila> visibles(boolean todo, Long unidadId, Long apoderadoId, String temporada);
+    List<BeneficiarioFila> visibles(boolean todo, Long unidadId, Long apoderadoId, String temporada, LocalDate hoy);
 
     @Query("select count(b) > 0 from Beneficiario b where b.id = :id and" + VISIBLE)
     boolean esVisible(Long id, boolean todo, Long unidadId, Long apoderadoId);

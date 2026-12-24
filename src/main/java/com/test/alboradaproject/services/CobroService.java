@@ -144,6 +144,9 @@ public class CobroService {
             throw error(HttpStatus.CONFLICT, deuda.getEstado().equals("PAGADO")
                     ? "La credencial está pagada: primero anula el pago" : "La credencial ya está anulada");
         }
+        if (Deuda.credencialVencida(deuda.getTipo(), deuda.getEstado(), deuda.getVence(), LocalDate.now(reloj))) {
+            throw error(HttpStatus.CONFLICT, Deuda.CREDENCIAL_VENCIDA);
+        }
         deuda.setEstado("ANULADA");
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "ANULAR_CREDENCIAL",
                 "deuda " + deudaId + ", usuario " + usuarioId + ": " + motivo);

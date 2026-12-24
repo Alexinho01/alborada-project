@@ -234,8 +234,10 @@ class CorreccionTests {
         assertThat(registro("ANULAR_CREDENCIAL"))
                 .containsExactly("deuda " + deuda + ", usuario " + apoderado.getId() + ": No correspondía");
         anularCredencial(sesion, deuda, "Otra vez").andExpect(status().isConflict());
+        // Anulada sigue siéndolo pasado el plazo, no pasa a vencida
         reloj.fijar("2027-02-05");
-        assertThat(texto(sesion, "/api/atrasados")).isEqualTo("[]");
+        mvc.perform(get("/api/credenciales").session(sesion))
+                .andExpect(jsonPath("$[?(@.deudaId == %d)].estado".formatted(deuda)).value("ANULADA"));
 
         reloj.fijar("2026-05-12");
         entityManager.flush();
@@ -283,6 +285,36 @@ class CorreccionTests {
         entityManager.clear();
 
         assertThat(credencialDe(apoderado).getEstado()).isEqualTo("PENDIENTE");
+    }
+
+    @Test
+    void laCredencialSePagaHastaEl31DeEneroYEnAbrilNaceLaSiguiente() throws Exception {
+        long alDia = inscribir("99000093-K", "Scouts", "900000031", "2027-01-10");
+        long vencido = inscribir("99000094-8", "Scouts");
+        Usuario dirigente = usuario("dirigente", "ROLE_ASISTENTE_UNIDAD");
+        Usuario otro = usuario("otro", "ROLE_RESPONSABLE_UNIDAD");
+        cobroService.crearPendientes();
+        MockHttpSession sesion = como("ROLE_TESORERO");
+
+        reloj.fijar("2027-01-31");
+        pagar(sesion, alDia, credencialDe(alDia, "2026-04")).andExpect(status().isCreated());
+        pagarCredencial(sesion, dirigente).andExpect(status().isCreated());
+
+        reloj.fijar("2027-02-01");
+        pagar(sesion, vencido, credencialDe(vencido, "2026-04")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La credencial de esa temporada ya venció"));
+        pagarCredencial(sesion, otro).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("La credencial de esa temporada ya venció"));
+        anularCredencial(sesion, credencialDe(otro).getId(), "Error").andExpect(status().isConflict());
+        // La cuota de enero está atrasada y sí se paga
+        pagar(sesion, vencido, deuda(vencido, "Cuota mensual")).andExpect(status().isCreated());
+
+        reloj.fijar("2027-04-01");
+        cobroService.crearPendientes();
+        pagar(sesion, vencido, credencialDe(vencido, "2027-04")).andExpect(status().isCreated());
+        assertThat(deudas(vencido)).filteredOn(d -> d.getTipo() == Deuda.TipoDeuda.REGISTRO)
+                .extracting(Deuda::getMesRef, Deuda::getEstado)
+                .containsExactlyInAnyOrder(tuple("2026-04", "PENDIENTE"), tuple("2027-04", "PAGADO"));
     }
 
     @Test
@@ -374,6 +406,17 @@ class CorreccionTests {
     private ResultActions valor(MockHttpSession sesion, String monto, String mes) throws Exception {
         return enviar(sesion, "/api/valores",
                 "{\"tipo\": \"CUOTA_MENSUAL\", \"monto\": %s, \"mes\": \"%s\"}".formatted(monto, mes));
+    }
+
+    private Long credencialDe(long beneficiarioId, String temporada) {
+        return deudas(beneficiarioId).stream()
+                .filter(d -> d.getTipo() == Deuda.TipoDeuda.REGISTRO && d.getMesRef().equals(temporada))
+                .findFirst().orElseThrow().getId();
+    }
+
+    private ResultActions pagarCredencial(MockHttpSession sesion, Usuario usuario) throws Exception {
+        return enviar(sesion, "/api/pagos", "{\"usuarioId\": %d, \"deudaIds\": [%d], \"medio\": \"EFECTIVO\"}"
+                .formatted(usuario.getId(), credencialDe(usuario).getId()));
     }
 
     private Deuda credencialDe(Usuario usuario) {

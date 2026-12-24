@@ -100,45 +100,46 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
     // Proyecciones y no entidades, para que las listas no hagan una consulta por fila
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
-                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u left join u.unidad uu
+            left join d.usuario u
             where d.usuario.id = :usuarioId
             order by d.vence, d.id""")
     List<DeudaFila> deUsuario(Long usuarioId);
 
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
-                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u left join u.unidad uu
+            left join d.usuario u
             where d.beneficiario.id = :beneficiarioId
             order by d.vence, d.id""")
     List<DeudaFila> deBeneficiario(Long beneficiarioId);
 
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
-                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u left join u.unidad uu
+            left join d.usuario u
             where d.pago.id in :pagoIds
             order by d.id""")
     List<DeudaFila> dePagos(Collection<Long> pagoIds);
 
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
-                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, uu.nombre,
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u left join u.unidad uu
+            left join d.usuario u
             where d.estado = 'PENDIENTE' and d.vence < :hoy and (:todo = true or bu.id = :unidadId)
+              and d.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
             order by d.vence, d.id""")
     List<DeudaFila> atrasadas(LocalDate hoy, boolean todo, Long unidadId);
 
