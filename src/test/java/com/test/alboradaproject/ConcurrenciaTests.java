@@ -7,6 +7,7 @@ import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.CobroEdicionRequest;
 import com.test.alboradaproject.dto.CobroRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
+import com.test.alboradaproject.dto.NoticiaRequest;
 import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.dto.ValorRequest;
@@ -16,6 +17,7 @@ import com.test.alboradaproject.services.BeneficiarioService;
 import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
+import com.test.alboradaproject.services.NoticiaService;
 import com.test.alboradaproject.services.PagoService;
 import com.test.alboradaproject.services.ValorService;
 import com.test.alboradaproject.services.UsuarioService;
@@ -97,6 +99,12 @@ class ConcurrenciaTests {
     @Autowired
     private CobroRepository cobroRepo;
 
+    @Autowired
+    private NoticiaRepository noticiaRepo;
+
+    @Autowired
+    private NoticiaService noticiaService;
+
     @MockitoSpyBean
     private ValorRepository valorRepo;
 
@@ -139,6 +147,8 @@ class ConcurrenciaTests {
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             cobroRepo.deleteAll();
+            noticiaRepo.deleteAll(noticiaRepo.findAll().stream()
+                    .filter(n -> n.getAutor().getId().equals(usuario.getId())).toList());
             // Todo menos los dos valores iniciales
             valorRepo.deleteAll(valorRepo.findAll().stream()
                     .filter(v -> v.getDesde().isAfter(LocalDate.of(2026, 1, 1))).toList());
@@ -575,6 +585,29 @@ class ConcurrenciaTests {
 
     private void confirmar(Long valor, Usuario quien, String rol) {
         valorService.confirmarCredencial(valor, BigDecimal.valueOf(16000), quien.getId(), rol);
+    }
+
+    @Test
+    void quitarMientrasSeCorrigeNoReviveLaNoticia() throws Exception {
+        Long id = noticiaService.publicar(new NoticiaRequest("Aviso", "texto", null), usuario.getId(), "ROLE_ADMIN").id();
+        demorar("CORREGIR_NOTICIA");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                noticiaService.corregir(id, new NoticiaRequest("Cambiado", "texto", null), usuario.getId(), "ROLE_ADMIN");
+            } else {
+                // Entra cuando la corrección ya leyó la noticia
+                try {
+                    Thread.sleep(200);
+                } catch (InterruptedException e) {
+                    throw new IllegalStateException(e);
+                }
+                noticiaService.quitar(id, usuario.getId(), "ROLE_ADMIN");
+            }
+            return HttpStatus.OK;
+        })).contains(HttpStatus.OK).isSubsetOf(HttpStatus.OK, HttpStatus.NOT_FOUND);
+        assertThat(noticiaRepo.findById(id).orElseThrow().isEliminada()).isTrue();
     }
 
     @Test
