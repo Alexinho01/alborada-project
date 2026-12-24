@@ -13,3 +13,6 @@ export const fechaCorta = (iso: string) => corta.format(new Date(iso.slice(0, 10
 export const mesSolo = (anioMes: string) => soloMes.format(new Date(anioMes + '-01'))
 // "sept." queda en "sep", para que las cinco cuotas quepan en el celular
 export const mesCorto = (anioMes: string) => mesSolo(anioMes).slice(0, 3)
+// "3 de diciembre"; con el año solo si no es el actual
+export const fechaBreve = (iso: string, anioActual: string) =>
+  iso.startsWith(anioActual) ? `${Number(iso.slice(8, 10))} de ${mesSolo(iso.slice(0, 7))}` : fecha(iso)

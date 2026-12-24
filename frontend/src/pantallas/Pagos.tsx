@@ -138,6 +138,18 @@ function irASeccion(seccion: HTMLElement | null) {
   seccion?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto' })
 }
 
+export function TodosLosCobros({ vistas, todas }: { vistas: ConDeudas[]; todas: ConDeudas[] }) {
+  return vistas
+    .filter((p) => p.deudas.length)
+    .map((p) => (
+      <Card key={p.id} padding={3}>
+        <Collapsible defaultIsOpen={false} trigger={<Text weight="bold">Todos los cobros de {nombreCorto(p, todas)}</Text>}>
+          <ListaDeudas deudas={p.deudas} />
+        </Collapsible>
+      </Card>
+    ))
+}
+
 export default function Pagos() {
   const porPagar = useRef<HTMLElement>(null)
   const anteriores = useRef<HTMLElement>(null)
@@ -172,15 +184,7 @@ export default function Pagos() {
                   <Historial pagos={pagos} />
                 </Seccion>
               )}
-              {vistas
-                .filter((p) => p.deudas.length)
-                .map((p) => (
-                  <Card key={p.id} padding={3}>
-                    <Collapsible defaultIsOpen={false} trigger={<Text weight="bold">Todos los cobros de {nombreCorto(p, todas)}</Text>}>
-                      <ListaDeudas deudas={p.deudas} />
-                    </Collapsible>
-                  </Card>
-                ))}
+              <TodosLosCobros vistas={vistas} todas={todas} />
             </>
           )
         }}

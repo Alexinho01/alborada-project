@@ -1,0 +1,132 @@
+/* Vistas de computador (desde 1024px). Sin capa, así manda sobre los estilos de Astryx. */
+/* Los colores del manual que aquí no cambian con el modo oscuro */
+:root {
+  --marca-burdeo: #5d111c;
+  --marca-naranjo: #efa11c;
+}
+
+.pc {
+  --margen: max(20px, calc((100vw - 1240px) / 2));
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--color-background-body);
+  color: var(--color-text-primary);
+  font: var(--font-weight-normal) 1rem/1.5 var(--font-family-body);
+}
+.pc main { flex: 1; outline: none; }
+.pc h1, .pc h2, .pc-quien, .pc-monto, .pc-total, .pc-panel-monto, .pc-marca {
+  font-family: var(--font-family-heading);
+  font-weight: 700;
+  line-height: 1.08;
+  margin: 0;
+}
+.pc h2 { font-size: 1.625rem; color: var(--color-text-accent); }
+.pc :where(p, ul, dl, dd) { margin: 0; padding: 0; line-height: 1.5; }
+.pc-nota { display: block; line-height: 1.5; font-size: 0.875rem; color: var(--color-text-secondary); }
+.pc-atrasada { display: block; line-height: 1.5; font-size: 0.875rem; font-weight: 700; color: var(--color-text-error); }
+.pc-saltar { position: absolute; left: -999px; }
+.pc-saltar:focus { left: 8px; top: 8px; z-index: 1; padding: 8px 12px; background: var(--color-background-surface); }
+
+/* Fondos burdeo, de borde a borde */
+.pc-barra, .pc-portada, .pc-franja { background: var(--marca-burdeo); color: var(--color-text-primary); }
+.pc-portada, .pc-franja { border-top: 1px solid color-mix(in srgb, var(--color-text-primary) 18%, transparent); }
+.pc-barra a:focus-visible, .pc-barra button:focus-visible, .pc-franja button:focus-visible, .pc-portada button:focus-visible {
+  outline: 3px solid var(--marca-naranjo);
+  outline-offset: 3px;
+}
+
+.pc-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 36px; padding: 10px var(--margen); }
+.pc-marca { display: flex; align-items: center; gap: 12px; font-size: 1.3125rem; }
+.pc-barra nav { display: flex; flex: 1; gap: 28px; }
+.pc-barra nav a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; border-block: 3px solid transparent; }
+.pc-barra nav a[aria-current] { border-bottom-color: var(--marca-naranjo); font-weight: 700; }
+.pc-barra button { font: inherit; padding-inline: 8px; margin-inline: -8px; }
+.pc-nombre, .pc-barra button { overflow-wrap: anywhere; }
+
+.pc-portada { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 42%); }
+.pc-portada-texto { display: grid; gap: 14px; align-content: center; justify-items: start; padding: 52px 32px 52px var(--margen); min-width: 0; }
+.pc-portada h1 { display: grid; gap: 14px; font: inherit; font-size: 1.1875rem; }
+.pc-portada .pc-monto { font-size: clamp(56px, 8.5vw, 116px); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.pc-portada h1.pc-al-dia { font: 700 clamp(44px, 5.5vw, 76px) / 1.08 var(--font-family-heading); overflow-wrap: anywhere; }
+.pc-portada p { font-size: 1.1875rem; max-width: 34ch; }
+.pc-portada-texto button { height: 48px; padding-inline: 24px; font-size: 1rem; font-weight: 700; }
+.pc-portada-texto button, .pc-filtro button[aria-pressed='true'] { background: var(--marca-naranjo); color: #2e1d15; }
+/* La foto no decide el alto; 25vw y 63% dejan las banderas enteras de 1024 a 2560 */
+.pc-foto { position: relative; min-height: max(430px, 25vw); }
+.pc-foto img, .ent-foto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.pc-foto img { object-position: 50% 63%; }
+
+.pc-franja { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 20px; padding: 44px var(--margen); }
+.pc-franja h1 { font-size: clamp(36px, 5vw, 60px); overflow-wrap: anywhere; min-width: 0; }
+.pc-filtro { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-width: 0; max-width: 100%; }
+.pc-filtro button { height: auto; min-height: 44px; padding: 6px 16px; white-space: normal; text-align: start; overflow-wrap: anywhere; font-size: 1rem; }
+.pc-filtro button * { white-space: normal; }
+.pc-filtro button[aria-pressed='false'] { background: transparent; border: 1.5px solid color-mix(in srgb, var(--color-text-primary) 55%, transparent); }
+.pc-filtro button[aria-pressed='true'] { font-weight: 700; }
+
+.pc-sec { padding: 44px var(--margen) 0; }
+.pc-sec:last-child { padding-bottom: 64px; }
+.pc-cab { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 16px; margin-bottom: 14px; }
+.pc-anios { display: flex; gap: 8px; margin-inline-end: auto; }
+.pc-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 44px 72px; align-content: start; }
+.pc-vacio { padding-block: 14px; border-top: 1px solid var(--color-border); }
+
+/* Tablas */
+.pc table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: 1rem; }
+.pc th, .pc td { height: auto; padding: 16px 6px; font-size: 1rem; vertical-align: middle; text-align: start; font-weight: var(--font-weight-normal); border: 0; white-space: normal; overflow: visible; }
+.pc thead th { padding-block: 8px; font-size: 0.875rem; color: var(--color-text-secondary); background: transparent; }
+.pc tbody th { color: var(--color-text-primary); }
+.pc tbody tr > * { border-top: 1px solid var(--color-border); }
+.pc tbody tr:first-child > * { border-top-color: var(--color-border); }
+.pc thead tr { border-bottom: 0; }
+.pc-cuotas tr > :not(:first-child) { text-align: center; }
+.pc-cuotas tr > :last-child, .pc-historial tr > :last-child { text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pc-cuotas tr > :first-child { min-width: 150px; max-width: 260px; overflow-wrap: anywhere; }
+.pc-quien { display: block; font-size: 1.125rem; line-height: 1.3; }
+.pc-unidad { display: block; font-size: 0.875rem; color: var(--color-text-secondary); }
+.pc-punto { display: inline-block; width: 12px; height: 12px; margin-inline-end: 7px; vertical-align: -1px; border: 2px solid; border-radius: 50%; }
+.casilla { position: relative; display: grid; place-items: center; width: 44px; min-height: 36px; margin: auto; border-radius: 6px; font-size: 0.8125rem; line-height: 1.1; }
+.casilla.pagada { background: var(--color-success-muted); color: var(--color-on-success-muted); }
+.casilla.debe { background: var(--color-background-error-inverted); color: var(--color-on-dark); font-weight: 700; }
+.casilla.porPagar, .casilla.vencida { background: var(--color-warning-muted); color: var(--color-on-warning-muted); font-weight: 700; font-size: 0.6875rem; }
+.casilla.sinCobro { color: var(--color-text-secondary); }
+.pc-historial th b, .pc-historial th span { display: block; }
+
+@media (max-width: 1199px) {
+  .pc-cuotas tr > * { padding-inline: 2px; }
+  .pc-cuotas tr > :first-child { min-width: 130px; }
+  .casilla { width: 40px; }
+}
+
+/* Listas con líneas */
+.pc-lista { list-style: none; }
+.pc-lista > * { display: flex; justify-content: space-between; gap: 20px; padding-block: 14px; border-top: 1px solid var(--color-border); }
+.pc-lista > * > * { min-width: 0; overflow-wrap: anywhere; }
+.pc-lista b { display: block; line-height: 1.5; }
+.pc-lista > * > :last-child { flex: none; text-align: end; max-width: 70%; }
+.pc-lista > .pc-centrado { align-items: center; }
+.pc-subrayado { text-decoration: underline; font-size: 1rem; padding-inline: 8px; margin-inline-end: -8px; }
+.pc dd a, .pc dd { text-align: end; }
+.pc dd a { display: block; }
+.pc-total { display: flex; justify-content: space-between; padding-block: 14px; border-top: 2px solid var(--color-text-primary); font-size: 1.375rem; }
+
+.pc-pagos { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 64px; align-items: start; }
+.pc-cobros { display: grid; gap: 12px; margin-top: 32px; }
+.pc-panel { display: grid; gap: 6px; padding: 28px; border-radius: 10px; background: light-dark(#fae2e0, #2e1a17); }
+.pc .pc-panel-monto { line-height: 1.08; font-size: 3.375rem; color: var(--color-text-accent); }
+
+.pc-pie { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 32px; margin-top: 20px; padding: 22px var(--margen); border-top: 1px solid var(--color-border); font-size: 0.875rem; color: var(--color-text-secondary); }
+.pc-pie a { color: inherit; }
+
+/* Entrar y Crear contraseña */
+.pc.ent { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+.ent-foto { position: relative; }
+.ent-foto img { object-position: 50% 62%; }
+.ent-forma { align-self: center; justify-self: center; display: grid; gap: 18px; width: min(100% - 40px, 380px); padding-block: 40px; }
+.ent-forma > img { width: 190px; height: 158px; }
+.pc .ent-forma h1 { font-size: 2.5rem; color: var(--color-text-accent); }
+
+.pc-pie a:focus-visible, .pc-saltar:focus-visible { outline: 3px solid var(--color-text-accent); outline-offset: 3px; }
+.pc-historial tr > :first-child { white-space: nowrap; }
+.casilla.vencida { width: fit-content; padding-inline: 4px; }

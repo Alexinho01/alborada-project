@@ -3,11 +3,9 @@ import { useLocation } from 'react-router'
 import { AppShell } from '@astryxdesign/core/AppShell'
 import { Button } from '@astryxdesign/core/Button'
 import { DropdownMenu, DropdownMenuRadioGroup, DropdownMenuRadioItem } from '@astryxdesign/core/DropdownMenu'
-import { useMediaQuery } from '@astryxdesign/core/hooks'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { Link } from '@astryxdesign/core/Link'
-import { SideNav, SideNavItem } from '@astryxdesign/core/SideNav'
 import { Text } from '@astryxdesign/core/Text'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import { TopNav } from '@astryxdesign/core/TopNav'
@@ -16,7 +14,9 @@ import type { ConDeudas } from '../resumen'
 import insignia from '../tema/insignia.png'
 import type { Beneficiario, Deuda, Sesion } from '../tipos'
 import { useCarga } from '../useCarga'
+import { useComputador } from '../useComputador'
 import { Casa, Persona, Peso } from './Iconos'
+import MarcoAncho from './MarcoAncho'
 
 // Si falla uno, falla todo: un total incompleto engaña
 async function pedirPersonas(): Promise<ConDeudas[]> {
@@ -36,7 +36,7 @@ function useDatos(sesion: Sesion, cambiar: (sesion: Sesion | null) => void) {
 const Datos = createContext<ReturnType<typeof useDatos> | null>(null)
 export const useApoderado = () => useContext(Datos)!
 
-const paginas = [
+export const paginas = [
   { ruta: '/', nombre: 'Inicio', icono: Casa },
   { ruta: '/pagos', nombre: 'Pagos', icono: Peso },
   { ruta: '/perfil', nombre: 'Mi perfil', icono: Persona },
@@ -147,52 +147,59 @@ interface Props {
   children: React.ReactNode
 }
 
-export default function MarcoApoderado({ sesion, cambiar, children }: Props) {
-  const datos = useDatos(sesion, cambiar)
-  const { pathname } = useLocation()
-  const ancha = useMediaQuery('(min-width: 768px)')
+function MarcoCelular({ datos, actual, children }: { datos: ReturnType<typeof useDatos>; actual: string; children: React.ReactNode }) {
   const inicio = useRef<HTMLDivElement>(null)
-  // Mi credencial se abre desde Mi perfil
-  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname
 
   useEffect(() => {
     inicio.current?.scrollIntoView({ block: 'end' })
-  }, [pathname])
+  }, [actual])
+
+  return (
+    <VStack height="100dvh">
+      <AppShell
+        contentPadding={0}
+        variant="section"
+        mobileNav={false}
+        style={{ flex: '1 1 0', minHeight: 0, height: 'auto' }}
+        topNav={
+          <TopNav
+            label="Beneficiario"
+            heading={
+              <HStack gap={2} align="center" style={{ minWidth: 0, maxWidth: 'calc(100vw - var(--spacing-8))' }}>
+                <img src={insignia} alt="Alborada" width={48} height={40} style={{ flexShrink: 0 }} />
+                <Selector datos={datos} />
+              </HStack>
+            }
+          />
+        }
+      >
+        <div ref={inicio} />
+        {children}
+      </AppShell>
+      <Barra actual={actual} />
+    </VStack>
+  )
+}
+
+// Los datos viven aquí, así que pasar de celular a computador no los pide de nuevo
+export default function MarcoApoderado({ sesion, cambiar, children }: Props) {
+  const datos = useDatos(sesion, cambiar)
+  const { pathname } = useLocation()
+  const pc = useComputador()
+  // Mi credencial se abre desde Mi perfil
+  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname
 
   return (
     <Datos.Provider value={datos}>
-      <VStack height="100dvh">
-        <AppShell
-          contentPadding={0}
-          variant="section"
-          mobileNav={false}
-          style={{ flex: '1 1 0', minHeight: 0, height: 'auto' }}
-          topNav={
-            <TopNav
-              label="Beneficiario"
-              heading={
-                <HStack gap={2} align="center" style={{ minWidth: 0, maxWidth: 'calc(100vw - var(--spacing-8))' }}>
-                  <img src={insignia} alt="Alborada" width={48} height={40} style={{ flexShrink: 0 }} />
-                  <Selector datos={datos} />
-                </HStack>
-              }
-            />
-          }
-          sideNav={
-            ancha ? (
-              <SideNav>
-                {paginas.map((p) => (
-                  <SideNavItem key={p.ruta} label={p.nombre} icon={p.icono} href={p.ruta} isSelected={p.ruta === actual} />
-                ))}
-              </SideNav>
-            ) : undefined
-          }
-        >
-          <div ref={inicio} />
+      {pc ? (
+        <MarcoAncho sesion={sesion} cambiar={cambiar} actual={actual}>
           {children}
-        </AppShell>
-        {!ancha && <Barra actual={actual} />}
-      </VStack>
+        </MarcoAncho>
+      ) : (
+        <MarcoCelular datos={datos} actual={actual}>
+          {children}
+        </MarcoCelular>
+      )}
     </Datos.Provider>
   )
 }

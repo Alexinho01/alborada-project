@@ -8,6 +8,8 @@ import { useApoderado } from '../componentes/MarcoApoderado'
 import Pagina from '../componentes/Pagina'
 import type { Deuda } from '../tipos'
 import { useCarga } from '../useCarga'
+import { useComputador } from '../useComputador'
+import CredencialAncha from './CredencialAncha'
 
 function Vista({ datos, error, reintentar, children }: ReturnType<typeof useCarga<Deuda[]>> & { children?: React.ReactNode }) {
   return (
@@ -31,8 +33,10 @@ export default function MiCredencial() {
 }
 
 export function MiCredencialApoderado() {
+  const { credencial } = useApoderado()
+  if (useComputador()) return <CredencialAncha {...credencial} />
   return (
-    <Vista {...useApoderado().credencial}>
+    <Vista {...credencial}>
       <HStack>
         <Button variant="ghost" label="Volver a Mi perfil" icon={<Icon icon="chevronLeft" />} href="/perfil" />
       </HStack>

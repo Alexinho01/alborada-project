@@ -7,18 +7,23 @@ import MarcoApoderado from './componentes/MarcoApoderado'
 import SinSesion from './componentes/SinSesion'
 import CrearContrasena from './pantallas/CrearContrasena'
 import Entrar from './pantallas/Entrar'
+import InicioAncho from './pantallas/InicioAncho'
 import Inicio from './pantallas/Inicio'
 import InicioApoderado from './pantallas/InicioApoderado'
 import MiCredencial, { MiCredencialApoderado } from './pantallas/MiCredencial'
 import Pagos from './pantallas/Pagos'
+import PagosAncho from './pantallas/PagosAncho'
 import Perfil from './pantallas/Perfil'
+import PerfilAncho from './pantallas/PerfilAncho'
 import type { Sesion } from './tipos'
+import { useComputador } from './useComputador'
 
 export default function App() {
   // undefined: todavía no se sabe; null: sin sesión
   const [sesion, setSesion] = useState<Sesion | null>()
   const [error, setError] = useState('')
   const [vencida, setVencida] = useState(false)
+  const pc = useComputador()
 
   async function revisarSesion() {
     setError('')
@@ -76,9 +81,9 @@ export default function App() {
       <Route path="/entrar" element={sesion ? <Navigate to="/" replace /> : <Entrar vencida={vencida} revisarSesion={revisarSesion} />} />
       <Route path="/crear-contrasena" element={<CrearContrasena revisarSesion={revisarSesion} />} />
       <Route element={protegidas()}>
-        <Route path="/" element={apoderado ? <InicioApoderado /> : <>{sesion && <Inicio sesion={sesion} />}</>} />
-        <Route path="/pagos" element={soloApoderado(<Pagos />)} />
-        <Route path="/perfil" element={soloApoderado(<Perfil />)} />
+        <Route path="/" element={apoderado ? (pc ? <InicioAncho /> : <InicioApoderado />) : <>{sesion && <Inicio sesion={sesion} />}</>} />
+        <Route path="/pagos" element={soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
+        <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
         <Route path="/mi-credencial" element={apoderado ? <MiCredencialApoderado /> : <MiCredencial />} />
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />

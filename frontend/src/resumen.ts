@@ -51,7 +51,8 @@ export function historial(personas: ConDeudas[]): Pago[] {
   return pagos.sort((a, b) => b.fechaPago.localeCompare(a.fechaPago))
 }
 
-export function queSePago(deudas: Deuda[]) {
+// Con anioActual, el año se omite cuando es ese
+export function queSePago(deudas: Deuda[], anioActual?: string) {
   const cuotas = deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes).sort((a, b) => a.mes!.localeCompare(b.mes!))
   const partes = deudas
     .filter((d) => !cuotas.includes(d))
@@ -60,7 +61,8 @@ export function queSePago(deudas: Deuda[]) {
     const anio = cuotas[0].mes!.slice(0, 4)
     const mismoAnio = cuotas.every((d) => d.mes!.startsWith(anio))
     const meses = new Intl.ListFormat('es-CL').format(cuotas.map((d) => (mismoAnio ? mesSolo(d.mes!) : mes(d.mes!))))
-    partes.push(`${partes.length ? 'c' : 'C'}${cuotas.length === 1 ? 'uota' : 'uotas'} de ${meses}${mismoAnio ? ` de ${anio}` : ''}`)
+    const de = mismoAnio && anio !== anioActual ? ` de ${anio}` : ''
+    partes.push(`${partes.length ? 'c' : 'C'}${cuotas.length === 1 ? 'uota' : 'uotas'} de ${meses}${de}`)
   }
   return new Intl.ListFormat('es-CL').format(partes)
 }
@@ -75,4 +77,63 @@ export const ultimasCuotas = (deudas: Deuda[]) =>
 export function nombreCorto(persona: Beneficiario, todas: Beneficiario[]) {
   const primero = persona.nombre.split(' ')[0]
   return todas.some((otra) => otra.id !== persona.id && otra.nombre.split(' ')[0] === primero) ? persona.nombre : primero
+}
+
+const enChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago', year: 'numeric', month: '2-digit' })
+
+// "2026-12"
+export const mesEnChile = (ahora = new Date()) => enChile.format(ahora).slice(0, 7)
+
+// La temporada de la credencial va de abril a enero y lleva el año en que empieza
+export function temporada(anioMes: string) {
+  const anio = Number(anioMes.slice(0, 4))
+  return String(anioMes.slice(5) >= '04' ? anio : anio - 1)
+}
+
+// La que manda cuando hay varias del mismo período: primero lo que falta pagar
+const laQueVale = (deudas: Deuda[]) =>
+  deudas.find((d) => d.estado === 'PENDIENTE') ?? deudas.find((d) => d.estado === 'PAGADO') ?? deudas.find((d) => d.estado === 'VENCIDA')
+
+export const cuotaDelMes = (deudas: Deuda[], anioMes: string) =>
+  laQueVale(deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes === anioMes))
+
+export const credencialDeTemporada = (deudas: Deuda[], anio: string) =>
+  laQueVale(deudas.filter((d) => d.tipo === 'REGISTRO' && d.mes?.startsWith(anio)))
+
+export function casilla(d: Deuda | undefined) {
+  if (!d) return 'sinCobro'
+  if (d.estado === 'PAGADO') return 'pagada'
+  if (d.estado === 'VENCIDA') return 'vencida'
+  return d.atrasada ? 'debe' : 'porPagar'
+}
+
+// El año en curso y los demás que tengan cuotas, para moverse entre ellos
+export function aniosConCuotas(personas: ConDeudas[], actual: string) {
+  const otros = personas.flatMap((p) => p.deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.estado !== 'ANULADA' && d.mes))
+  return [...new Set([actual, ...otros.map((d) => d.mes!.slice(0, 4))])].sort()
+}
+
+export function concepto(d: Deuda, anioActual: string) {
+  if (!d.mes) return d.motivo
+  if (d.tipo === 'CUOTA_MENSUAL') return queSePago([d], anioActual)
+  return d.tipo === 'REGISTRO' ? `${d.motivo} ${d.mes.slice(0, 4)}` : d.motivo
+}
+
+// Quién y qué está atrasado; con muchos meses va el conteo y no la lista
+export function quienDebe(personas: ConDeudas[], anioActual: string) {
+  const deben = personas
+    .map((p) => ({ nombre: nombreCorto(p, personas), atrasadas: estadoDeCuenta(p.deudas).atrasadas }))
+    .filter((x) => x.atrasadas.length)
+  const lista = new Intl.ListFormat('es-CL')
+  if (deben.length > 2) return `${lista.format(deben.map((x) => x.nombre))} tienen ${cuantasAtrasadas(deben.flatMap((x) => x.atrasadas))}.`
+  return deben
+    .map(({ nombre, atrasadas }) => {
+      if (atrasadas.length > 3 || !atrasadas.every((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes)) {
+        return `${nombre} tiene ${cuantasAtrasadas(atrasadas)}.`
+      }
+      const meses = atrasadas.map((d) => d.mes!).sort()
+      const textos = meses.map((m) => (m.startsWith(anioActual) ? mesSolo(m) : mes(m)))
+      return `${nombre} tiene ${meses.length === 1 ? 'atrasada la cuota' : 'atrasadas las cuotas'} de ${lista.format(textos)}.`
+    })
+    .join(' ')
 }
