@@ -2,9 +2,16 @@ package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
 import lombok.Data;
+import org.hibernate.annotations.Check;
+
+import java.time.LocalDate;
 
 @Entity
-@Table(name = "deudas")
+@Table(name = "deudas", uniqueConstraints = {
+        @UniqueConstraint(name = "deudas_beneficiario_tipo_mes", columnNames = {"beneficiario_id", "tipo", "mes_ref"}),
+        @UniqueConstraint(name = "deudas_usuario_tipo_mes", columnNames = {"usuario_id", "tipo", "mes_ref"})
+})
+@Check(name = "deudas_un_deudor", constraints = "(beneficiario_id is null) <> (usuario_id is null)")
 @Data
 public class Deuda {
     @Id
@@ -27,9 +34,20 @@ public class Deuda {
     @Column(name = "mes_ref", length = 7) // Formato "2026-01"
     private String mesRef;
 
+    @Column(columnDefinition = "text")
+    private String motivo;
+
+    @Column(nullable = false)
+    private LocalDate vence;
+
+    // La deuda es de un beneficiario o de un usuario, nunca de ambos
     @ManyToOne
-    @JoinColumn(name = "beneficiario_id", nullable = false)
+    @JoinColumn(name = "beneficiario_id")
     private Beneficiario beneficiario;
+
+    @ManyToOne
+    @JoinColumn(name = "usuario_id")
+    private Usuario usuario;
 
     @ManyToOne
     @JoinColumn(name = "pago_id")

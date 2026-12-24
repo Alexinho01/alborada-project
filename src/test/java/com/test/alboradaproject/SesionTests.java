@@ -22,9 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
-import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.Month;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -279,8 +277,7 @@ class SesionTests {
 
         var deudas = deudaRepo.findAll().stream().filter(d -> d.getBeneficiario().getId() == id).toList();
         assertThat(deudas).extracting(Deuda::getMesRef).allMatch(mes -> mes.matches("[0-9]{4}-[0-9]{2}"));
-        // En febrero hoy no se genera ninguna deuda
-        assertThat(deudas.isEmpty()).isEqualTo(LocalDate.now().getMonth() == Month.FEBRUARY);
+        assertThat(deudas).isNotEmpty();
         assertThat(registroRepo.findAll())
                 .filteredOn(r -> r.getAccion().equals("INSCRIBIR_BENEFICIARIO"))
                 .extracting(RegistroCambio::getRol, RegistroCambio::getDetalle)

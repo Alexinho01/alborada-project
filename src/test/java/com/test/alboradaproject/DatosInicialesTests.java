@@ -5,6 +5,7 @@ import com.test.alboradaproject.repositories.RegistroCambioRepository;
 import com.test.alboradaproject.repositories.RoleRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.repositories.ValorRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -36,6 +37,9 @@ class DatosInicialesTests {
     @Autowired
     private RegistroCambioRepository registroRepo;
 
+    @Autowired
+    private ValorRepository valorRepo;
+
     @Value("${app.admin.correo}")
     private String correoConfigurado;
 
@@ -60,12 +64,15 @@ class DatosInicialesTests {
         long roles = roleRepo.count();
         long unidades = unidadRepo.count();
         long usuarios = usuarioRepo.count();
+        long valores = valorRepo.count();
+        assertThat(valores).isGreaterThanOrEqualTo(2);
 
         datosIniciales.run(new DefaultApplicationArguments());
 
         assertThat(roleRepo.count()).isEqualTo(roles);
         assertThat(unidadRepo.count()).isEqualTo(unidades);
         assertThat(usuarioRepo.count()).isEqualTo(usuarios);
+        assertThat(valorRepo.count()).isEqualTo(valores);
         assertThat(usuarioRepo.existsByRolesNombre("ROLE_ADMIN")).isTrue();
     }
 }

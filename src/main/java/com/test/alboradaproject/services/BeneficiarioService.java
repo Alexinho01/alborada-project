@@ -1,7 +1,6 @@
 package com.test.alboradaproject.services;
 
 import com.test.alboradaproject.domain.entities.Beneficiario;
-import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoResponse;
@@ -9,7 +8,6 @@ import com.test.alboradaproject.dto.BeneficiarioResponse;
 import com.test.alboradaproject.dto.EnlaceResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
-import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import com.test.alboradaproject.services.UsuarioService.CuentaApoderado;
@@ -20,10 +18,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.Month;
-import java.time.YearMonth;
 import java.util.Locale;
 
 @Service
@@ -36,7 +31,7 @@ public class BeneficiarioService {
     private UnidadRepository unidadRepo;
 
     @Autowired
-    private DeudaRepository deudaRepo;
+    private CobroService cobroService;
 
     @Autowired
     private UsuarioRepository usuarioRepo;
@@ -103,20 +98,7 @@ public class BeneficiarioService {
             throw e;
         }
 
-        LocalDate hoy = LocalDate.now();
-        Month mesActual = hoy.getMonth();
-        int mesValor = mesActual.getValue();
-        String mesRef = YearMonth.from(hoy).toString();
-
-        // Registro se cobra entre marzo y diciembre
-        if (mesValor >= 3) {
-            crearDeuda(guardado, new BigDecimal("12000"), Deuda.TipoDeuda.REGISTRO, mesRef);
-        }
-
-        // cuota Mensual se cobra todos los meses menos Febrero
-        if (mesActual != Month.FEBRUARY) {
-            crearDeuda(guardado, new BigDecimal("7000"), Deuda.TipoDeuda.CUOTA_MENSUAL, mesRef);
-        }
+        cobroService.cobrarInscripcion(guardado.getId());
 
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "INSCRIBIR_BENEFICIARIO",
                 "beneficiario " + guardado.getId() + ", unidad " + unidadId + ", apoderado " + apoderado.getId());
@@ -161,16 +143,6 @@ public class BeneficiarioService {
             return propia != null && propia.getId().equals(unidadId);
         }
         return false;
-    }
-
-    private void crearDeuda(Beneficiario b, BigDecimal monto, Deuda.TipoDeuda tipo, String mes) {
-        Deuda d = new Deuda();
-        d.setMonto(monto);
-        d.setTipo(tipo);
-        d.setMesRef(mes);
-        d.setEstado("PENDIENTE");
-        d.setBeneficiario(b);
-        deudaRepo.save(d);
     }
     //recordar agregar deuda interna de unidad (campamento o actividades internas)
 

@@ -16,22 +16,7 @@ Las pruebas usan otra base, `alborada_pruebas`, para no chocar con los datos de 
 DB_URL=jdbc:postgresql://localhost:5432/alborada_pruebas sh mvnw test
 ```
 
-Una base creada antes del login necesita `ALTER TABLE usuarios ALTER COLUMN email DROP NOT NULL;`, porque Hibernate no quita esa restricción.
-
-Una base creada antes de la inscripción con apoderado (HU014) necesita además pasar los apoderados a su tabla. Sin esto toda inscripción falla:
-
-```sql
-BEGIN;
-CREATE TABLE IF NOT EXISTS beneficiarios_apoderados (
-    beneficiario_id bigint NOT NULL REFERENCES beneficiarios (id),
-    apoderado_id bigint NOT NULL REFERENCES usuarios (id),
-    PRIMARY KEY (beneficiario_id, apoderado_id)
-);
-INSERT INTO beneficiarios_apoderados (beneficiario_id, apoderado_id)
-    SELECT id, apoderado_id FROM beneficiarios ON CONFLICT DO NOTHING;
-ALTER TABLE beneficiarios DROP COLUMN apoderado_id;
-COMMIT;
-```
+Mientras no haya datos reales, una base creada con una versión anterior se borra y se vuelve a crear: Hibernate no hace todos los cambios sobre tablas que ya existen.
 
 ## Variables de entorno
 

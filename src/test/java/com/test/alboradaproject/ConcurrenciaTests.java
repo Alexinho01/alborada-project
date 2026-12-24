@@ -1,5 +1,6 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.InscripcionRequest;
@@ -7,6 +8,7 @@ import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.repositories.*;
 import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.BeneficiarioService;
+import com.test.alboradaproject.services.CobroService;
 import com.test.alboradaproject.services.RegistroService;
 import com.test.alboradaproject.services.EnlaceService;
 import com.test.alboradaproject.services.UsuarioService;
@@ -53,6 +55,9 @@ class ConcurrenciaTests {
 
     @Autowired
     private ApoderadoService apoderadoService;
+
+    @Autowired
+    private CobroService cobroService;
 
     @MockitoSpyBean
     private RegistroService registroService;
@@ -302,6 +307,45 @@ class ConcurrenciaTests {
         assertThatThrownBy(() -> beneficiarioService.inscribirNuevo(
                 inscripcion("99000016-6", usuario.getEmail(), null), usuario.getId(), "ROLE_ADMIN"))
                 .isInstanceOf(DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void dosCreacionesSimultaneasYUnaInscripcionNoDuplicanNiFallan() throws Exception {
+        Long id = beneficiarioService.inscribirNuevo(inscripcion("99000070-0", usuario.getEmail(), null),
+                usuario.getId(), "ROLE_ADMIN").id();
+        deudaRepo.deleteAll(deudasDe(id));
+        CyclicBarrier juntas = new CyclicBarrier(3);
+        AtomicInteger turno = new AtomicInteger();
+        long ultimoRegistro = registroRepo.findAll().stream().mapToLong(r -> r.getId()).max().orElse(0);
+
+        try (var hilos = Executors.newFixedThreadPool(3)) {
+            Callable<Object> tarea = () -> {
+                int mio = turno.getAndIncrement();
+                juntas.await(10, TimeUnit.SECONDS);
+                if (mio == 0) {
+                    beneficiarioService.inscribirNuevo(inscripcion("99000071-9", usuario.getEmail(), null),
+                            usuario.getId(), "ROLE_ADMIN");
+                } else {
+                    cobroService.crearPendientes();
+                }
+                return null;
+            };
+            for (var resultado : hilos.invokeAll(List.of(tarea, tarea, tarea))) {
+                resultado.get();
+            }
+        } finally {
+            registroRepo.deleteAll(registroRepo.findAll().stream()
+                    .filter(r -> r.getId() > ultimoRegistro && r.getAccion().equals("CREAR_COBROS")).toList());
+        }
+
+        assertThat(deudasDe(id)).extracting(d -> d.getTipo() + " " + d.getMesRef())
+                .isNotEmpty().doesNotHaveDuplicates();
+    }
+
+    private List<Deuda> deudasDe(Long beneficiarioId) {
+        return new TransactionTemplate(transacciones).execute(t -> deudaRepo.findAll().stream()
+                .filter(d -> d.getBeneficiario() != null && d.getBeneficiario().getId().equals(beneficiarioId))
+                .toList());
     }
 
     private List<Object> aLaVez(Callable<HttpStatus> accion) throws Exception {

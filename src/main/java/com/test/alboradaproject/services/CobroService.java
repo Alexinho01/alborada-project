@@ -1,0 +1,132 @@
+package com.test.alboradaproject.services;
+
+import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
+import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.repositories.BeneficiarioRepository;
+import com.test.alboradaproject.repositories.DeudaRepository;
+import com.test.alboradaproject.repositories.UsuarioRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.Clock;
+import java.time.LocalDate;
+import java.time.Month;
+import java.time.YearMonth;
+
+@Service
+public class CobroService {
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
+    private DeudaRepository deudaRepo;
+
+    @Autowired
+    private BeneficiarioRepository beneficiarioRepo;
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private ValorService valorService;
+
+    @Autowired
+    private RegistroService registroService;
+
+    // Hasta el día 15 se cobra el mes en curso; desde el 16, el siguiente
+    @Transactional
+    public void cobrarInscripcion(Long beneficiarioId) {
+        LocalDate hoy = LocalDate.now(reloj);
+        YearMonth mes = YearMonth.from(hoy);
+        crearCuota(beneficiarioId, hoy.getDayOfMonth() > 15 ? mes.plusMonths(1) : mes);
+        YearMonth temporada = temporada(hoy);
+        if (temporada != null) {
+            crearCredencial(beneficiarioId, temporada);
+        }
+    }
+
+    // Se puede repetir: solo crea lo que falta
+    @Transactional
+    public void crearPendientes() {
+        LocalDate hoy = LocalDate.now(reloj);
+        YearMonth actual = YearMonth.from(hoy);
+        YearMonth temporada = temporada(hoy);
+        int cuotas = 0;
+        int credenciales = 0;
+
+        for (Long id : beneficiarioRepo.idsActivos()) {
+            String ultima = deudaRepo.ultimaCuota(id);
+            YearMonth mes = ultima == null ? actual : YearMonth.parse(ultima).plusMonths(1);
+            for (; !mes.isAfter(actual); mes = mes.plusMonths(1)) {
+                cuotas += crearCuota(id, mes);
+            }
+            if (temporada != null) {
+                credenciales += crearCredencial(id, temporada);
+            }
+        }
+        if (temporada != null) {
+            for (Long id : usuarioRepo.idsDirigentesActivos()) {
+                credenciales += crearCredencialDeUsuario(id, temporada);
+            }
+        }
+
+        if (cuotas + credenciales > 0) {
+            registroService.registrar(null, null, "CREAR_COBROS",
+                    cuotas + " cuotas, " + credenciales + " credenciales");
+        }
+    }
+
+    @Transactional
+    public void agregarCredencial(Long usuarioId, Long operadorId, String rol) {
+        Usuario usuario = usuarioRepo.findById(usuarioId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
+        if (!usuario.isActivo()) {
+            throw error(HttpStatus.CONFLICT, "La cuenta está inactiva");
+        }
+        YearMonth temporada = temporada(LocalDate.now(reloj));
+        if (temporada == null) {
+            throw error(HttpStatus.CONFLICT, "En febrero y marzo no se cobra la credencial");
+        }
+        if (crearCredencialDeUsuario(usuarioId, temporada) == 0) {
+            throw error(HttpStatus.CONFLICT, "Ya tiene la credencial de esta temporada");
+        }
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "AGREGAR_CREDENCIAL",
+                "usuario " + usuarioId + ", temporada " + temporada.getYear());
+    }
+
+    // La temporada va de abril a enero y se nombra por su abril; en febrero y marzo no hay
+    private YearMonth temporada(LocalDate hoy) {
+        if (hoy.getMonth() == Month.FEBRUARY || hoy.getMonth() == Month.MARCH) {
+            return null;
+        }
+        int anio = hoy.getMonth() == Month.JANUARY ? hoy.getYear() - 1 : hoy.getYear();
+        return YearMonth.of(anio, Month.APRIL);
+    }
+
+    private int crearCuota(Long beneficiarioId, YearMonth mes) {
+        return deudaRepo.crearDeBeneficiario(beneficiarioId, TipoDeuda.CUOTA_MENSUAL.name(),
+                valorService.vigente(TipoDeuda.CUOTA_MENSUAL, mes), mes.toString(), mes.atDay(15));
+    }
+
+    private int crearCredencial(Long beneficiarioId, YearMonth temporada) {
+        return deudaRepo.crearDeBeneficiario(beneficiarioId, TipoDeuda.REGISTRO.name(),
+                valorService.vigente(TipoDeuda.REGISTRO, temporada), temporada.toString(), plazo(temporada));
+    }
+
+    private int crearCredencialDeUsuario(Long usuarioId, YearMonth temporada) {
+        return deudaRepo.crearDeUsuario(usuarioId, TipoDeuda.REGISTRO.name(),
+                valorService.vigente(TipoDeuda.REGISTRO, temporada), temporada.toString(), plazo(temporada));
+    }
+
+    private LocalDate plazo(YearMonth temporada) {
+        return LocalDate.of(temporada.getYear() + 1, Month.JANUARY, 31);
+    }
+
+    private ResponseStatusException error(HttpStatus estado, String mensaje) {
+        return new ResponseStatusException(estado, mensaje);
+    }
+}

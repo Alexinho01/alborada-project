@@ -1,0 +1,98 @@
+package com.test.alboradaproject.services;
+
+import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
+import com.test.alboradaproject.domain.entities.Valor;
+import com.test.alboradaproject.dto.ValorRequest;
+import com.test.alboradaproject.dto.ValorResponse;
+import com.test.alboradaproject.repositories.UsuarioRepository;
+import com.test.alboradaproject.repositories.ValorRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.YearMonth;
+import java.util.List;
+
+@Service
+public class ValorService {
+
+    // Lo que cabe en la columna, sin decimales
+    private static final BigDecimal MAXIMO = new BigDecimal("99999999");
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
+    private ValorRepository valorRepo;
+
+    @Autowired
+    private UsuarioRepository usuarioRepo;
+
+    @Autowired
+    private RegistroService registroService;
+
+    public List<ValorResponse> listar() {
+        return valorRepo.findAllByOrderByDesdeDescTipoAsc().stream().map(ValorResponse::de).toList();
+    }
+
+    public BigDecimal vigente(TipoDeuda tipo, YearMonth mes) {
+        return valorRepo.findFirstByTipoAndDesdeLessThanEqualOrderByDesdeDesc(tipo, mes.atDay(1))
+                .orElseThrow(() -> new IllegalStateException("No hay valor de " + tipo + " para " + mes))
+                .getMonto();
+    }
+
+    @Transactional
+    public ValorResponse guardar(ValorRequest datos, Long operadorId, String rol) {
+        if (datos.tipo() == TipoDeuda.BENEFICIOS) {
+            throw error(HttpStatus.BAD_REQUEST, "Solo la cuota y la credencial tienen valor");
+        }
+        BigDecimal monto = datos.monto();
+        if (monto.signum() <= 0 || monto.stripTrailingZeros().scale() > 0 || monto.compareTo(MAXIMO) > 0) {
+            throw error(HttpStatus.BAD_REQUEST, "El monto debe ser un número entero mayor que 0");
+        }
+        YearMonth mes = leerMes(datos.mes());
+        if (!mes.isAfter(YearMonth.now(reloj))) {
+            throw error(HttpStatus.BAD_REQUEST, "El mes debe ser posterior al actual, que ya se cobró");
+        }
+
+        BigDecimal anterior = vigente(datos.tipo(), mes);
+        Valor valor = valorRepo.findByTipoAndDesde(datos.tipo(), mes.atDay(1)).orElseGet(Valor::new);
+        valor.setTipo(datos.tipo());
+        valor.setDesde(mes.atDay(1));
+        valor.setMonto(monto);
+        try {
+            valorRepo.saveAndFlush(valor);
+        } catch (DataIntegrityViolationException e) {
+            throw error(HttpStatus.CONFLICT, "Alguien guardó ese valor al mismo tiempo, vuelve a intentar");
+        }
+
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "CAMBIAR_VALOR",
+                datos.tipo() + " desde " + mes + ": " + sinDecimales(anterior) + " a " + sinDecimales(monto));
+        return ValorResponse.de(valor);
+    }
+
+    private YearMonth leerMes(String mes) {
+        try {
+            if (mes.matches("[0-9]{4}-[0-9]{2}")) {
+                return YearMonth.parse(mes);
+            }
+        } catch (DateTimeException e) {
+            // Un mes 13 responde igual que cualquier otro texto mal escrito
+        }
+        throw error(HttpStatus.BAD_REQUEST, "El mes se escribe aaaa-MM, por ejemplo 2027-04");
+    }
+
+    private String sinDecimales(BigDecimal monto) {
+        return monto.stripTrailingZeros().toPlainString();
+    }
+
+    private ResponseStatusException error(HttpStatus estado, String mensaje) {
+        return new ResponseStatusException(estado, mensaje);
+    }
+}
