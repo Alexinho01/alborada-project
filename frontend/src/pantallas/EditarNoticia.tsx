@@ -9,6 +9,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { Text } from '@astryxdesign/core/Text'
 import { TextArea } from '@astryxdesign/core/TextArea'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { hoyEnChile } from '../formato'
 import { api, ErrorApi } from '../api'
 import { borrador } from '../borrador'
 import { Cargando, Fallo } from '../componentes/Estados'
@@ -22,7 +23,6 @@ interface Unidad {
   nombre: string
 }
 
-const hoyEnChile = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' }).format(new Date())
 
 // No hay cómo pedir una sola noticia: se busca de página en página
 async function buscar(id: number) {

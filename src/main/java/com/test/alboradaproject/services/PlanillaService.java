@@ -73,7 +73,8 @@ public class PlanillaService {
         List<BeneficiarioFila> beneficiarios = beneficiarioRepo.paraPlanilla();
         List<Persona> personas = new ArrayList<>();
         for (BeneficiarioFila b : beneficiarios) {
-            if (b.activo() || deBeneficiarios.containsKey(b.id())) {
+            // Un inactivo sigue mientras deba algo, aunque sea de otro año
+            if (b.activo() || deBeneficiarios.containsKey(b.id()) || atrasados.containsKey(b.id())) {
                 personas.add(new Persona(b.id(), null, b.nombre(), b.unidad(), TipoPersona.BENEFICIARIO, b.activo(),
                         atrasados.getOrDefault(b.id(), BigDecimal.ZERO), celdas(deBeneficiarios.get(b.id()), hoy)));
             }

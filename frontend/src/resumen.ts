@@ -12,7 +12,7 @@ export interface Pago {
 }
 
 // En centavos, para que la suma no arrastre decimales
-export const suma = (deudas: Deuda[]) => deudas.reduce((total, d) => total + Math.round(d.monto * 100), 0) / 100
+export const suma = (deudas: { monto: number }[]) => deudas.reduce((total, d) => total + Math.round(d.monto * 100), 0) / 100
 
 export function estadoDeCuenta(deudas: Deuda[]) {
   const pendientes = deudas.filter((d) => d.estado === 'PENDIENTE')

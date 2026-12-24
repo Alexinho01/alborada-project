@@ -44,3 +44,13 @@ export const Cambio = trazo(<path d="M4 8h14l-3-3M20 16H6l3 3" />)
 export const Puerta = trazo(<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9" />)
 export const Visto = trazo(<path d="m5 13 4 4L19 7" />)
 export const Exclamacion = trazo(<path d="M12 6v8M12 18v.01" />)
+export const Tarjeta = trazo(<path d="M3 7h18v12H3zM3 11h18M7 15h4" />)
+export const Boleta = trazo(<path d="M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6" />)
+export const Ajustes = trazo(
+  <>
+    <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+    <circle cx="16" cy="7" r="2.200" />
+    <circle cx="8" cy="17" r="2.200" />
+  </>,
+)
+export const Rayas = trazo(<path d="M5 7h14M5 12h14M5 17h14" />)

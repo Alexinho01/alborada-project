@@ -1,0 +1,84 @@
+// Las formas y las sumas de la planilla del tesorero. El reparto viene calculado del servidor
+import { suma } from './resumen'
+import type { Deuda } from './tipos'
+
+export type Medio = 'EFECTIVO' | 'TRANSFERENCIA'
+export const nombreMedio: Record<Medio, string> = { EFECTIVO: 'Efectivo', TRANSFERENCIA: 'Transferencia' }
+
+export interface DeudaPlanilla {
+  id: number
+  tipo: Deuda['tipo']
+  mes: string | null
+  cobroId: number | null
+  monto: number
+  estado: Deuda['estado']
+  atrasada: boolean
+  medio?: Medio | null
+}
+
+export interface Persona {
+  beneficiarioId: number | null
+  usuarioId: number | null
+  nombre: string
+  unidad: string | null
+  tipo: 'BENEFICIARIO' | 'DIRIGENTE' | 'APODERADO'
+  activo: boolean
+  atrasado: number
+  deudas: DeudaPlanilla[]
+}
+
+export interface Reparto {
+  unidad: string
+  total: number
+  grupo: number
+  formacion: number
+  parteUnidad: number
+}
+
+export interface Planilla {
+  anio: number
+  anios: number[]
+  temporada: string
+  cobros: { id: number; motivo: string; unidad: string | null }[]
+  personas: Persona[]
+  reparto: Reparto[]
+}
+
+export interface Cobro {
+  id: number
+  motivo: string
+  monto: number
+  vence: string
+  unidad: string | null
+  deudas: number
+  pagadas: number
+  anulado: boolean
+}
+
+export interface PagoHecho {
+  id: number
+  fecha: string
+  total: number
+  medio: Medio
+  beneficiarioId: number | null
+  usuarioId: number | null
+  nombre: string
+  unidad: string | null
+  deudas: Pick<Deuda, 'id' | 'tipo' | 'motivo' | 'mes' | 'monto'>[]
+}
+
+export const clave = (p: Persona) => (p.beneficiarioId ? `beneficiario=${p.beneficiarioId}` : `usuario=${p.usuarioId}`)
+
+export const deudasDe = (personas: Persona[]) => personas.flatMap((p) => p.deudas)
+export const pagado = (deudas: DeudaPlanilla[]) => suma(deudas.filter((d) => d.estado === 'PAGADO'))
+export const porPagar = (deudas: DeudaPlanilla[]) => suma(deudas.filter((d) => d.estado === 'PENDIENTE'))
+export const sumar = (valores: number[]) => valores.reduce((a, b) => a + b, 0)
+
+export function sumarReparto(filas: Reparto[]) {
+  return {
+    total: sumar(filas.map((f) => f.total)),
+    grupo: sumar(filas.map((f) => f.grupo)),
+    formacion: sumar(filas.map((f) => f.formacion)),
+    parteUnidad: sumar(filas.map((f) => f.parteUnidad)),
+  }
+}

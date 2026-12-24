@@ -16,3 +16,7 @@ export const mesCorto = (anioMes: string) => mesSolo(anioMes).slice(0, 3)
 // "3 de diciembre"; con el año solo si no es el actual
 export const fechaBreve = (iso: string, anioActual: string) =>
   iso.startsWith(anioActual) ? `${Number(iso.slice(8, 10))} de ${mesSolo(iso.slice(0, 7))}` : fecha(iso)
+
+const diaEnChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' })
+// "2026-12-24"
+export const hoyEnChile = () => diaEnChile.format(new Date())

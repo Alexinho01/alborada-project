@@ -1,9 +1,14 @@
+import { createContext, useContext } from 'react'
 import { Layout, HStack, LayoutContent, VStack } from '@astryxdesign/core/Layout'
 import { Heading } from '@astryxdesign/core/Text'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { useComputador } from '../useComputador'
 import { useTitulo } from '../useTitulo'
 import Franja from './Franja'
+import Tope from './Tope'
+
+// Lo pone MarcoLateral
+export const EnLateral = createContext(false)
 
 interface Props {
   titulo: string
@@ -18,7 +23,19 @@ interface Props {
 
 export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, ancha, children }: Props) {
   useTitulo(pestana)
-  if (useComputador()) {
+  const lateral = useContext(EnLateral)
+  const pc = useComputador()
+  if (lateral) {
+    return (
+      <>
+        <Tope titulo={titulo} pestana={pestana}>
+          {accion}
+        </Tope>
+        <div className={ancha ? 'caja' : 'caja angosta'}>{children}</div>
+      </>
+    )
+  }
+  if (pc) {
     return (
       <>
         <Franja titulo={titulo} pestana={pestana}>

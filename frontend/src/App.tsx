@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { api, cuandoVenzaLaSesion, ErrorApi } from './api'
 import { Cargando, Fallo } from './componentes/Estados'
@@ -19,6 +19,18 @@ import Perfil from './pantallas/Perfil'
 import PerfilAncho from './pantallas/PerfilAncho'
 import type { Sesion } from './tipos'
 import { useComputador } from './useComputador'
+
+// Aparte, para no agrandar lo que baja una familia
+const MarcoLateral = lazy(() => import('./componentes/MarcoLateral'))
+const Resumen = lazy(() => import('./pantallas/tesorero/Inicio'))
+const Beneficiarios = lazy(() => import('./pantallas/tesorero/Beneficiarios'))
+const PagosHechos = lazy(() => import('./pantallas/tesorero/Pagos'))
+const RegistrarPago = lazy(() => import('./pantallas/tesorero/RegistrarPago'))
+const Cobros = lazy(() => import('./pantallas/tesorero/Cobros'))
+const EditarCobro = lazy(() => import('./pantallas/tesorero/EditarCobro'))
+const Valores = lazy(() => import('./pantallas/tesorero/Valores'))
+
+const conPlata = (rol?: string) => rol === 'ROLE_TESORERO' || rol === 'ROLE_ADMIN'
 
 export default function App() {
   // undefined: todavía no se sabe; null: sin sesión
@@ -67,16 +79,21 @@ export default function App() {
     }
     if (!sesion) return <Navigate to="/entrar" replace />
     // La llave hace que al cambiar de rol todo se cargue de nuevo
-    const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : Marco
+    const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : conPlata(sesion.rol) ? MarcoLateral : Marco
     return (
-      <Contenedor key={sesion.rol} sesion={sesion} cambiar={setSesion}>
-        <Outlet />
-      </Contenedor>
+      <Suspense fallback={<Cargando />}>
+        <Contenedor key={sesion.rol} sesion={sesion} cambiar={setSesion}>
+          <Outlet />
+        </Contenedor>
+      </Suspense>
     )
   }
 
   const apoderado = sesion?.rol === 'ROLE_APODERADO'
   const soloApoderado = (pantalla: React.ReactNode) => (apoderado ? pantalla : <Navigate to="/" replace />)
+
+  const tesorero = conPlata(sesion?.rol)
+  const soloTesorero = (pantalla: React.ReactNode) => (tesorero ? pantalla : <Navigate to="/" replace />)
 
   // Publican todos los roles menos el apoderado; el servidor lo revisa igual
   const editor = apoderado ? <Navigate to="/noticias" replace /> : <>{sesion && <EditarNoticia sesion={sesion} />}</>
@@ -86,8 +103,14 @@ export default function App() {
       <Route path="/entrar" element={sesion ? <Navigate to="/" replace /> : <Entrar vencida={vencida} revisarSesion={revisarSesion} />} />
       <Route path="/crear-contrasena" element={<CrearContrasena revisarSesion={revisarSesion} />} />
       <Route element={protegidas()}>
-        <Route path="/" element={apoderado ? (pc ? <InicioAncho /> : <InicioApoderado />) : <>{sesion && <Inicio sesion={sesion} />}</>} />
-        <Route path="/pagos" element={soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
+        <Route path="/" element={apoderado ? (pc ? <InicioAncho /> : <InicioApoderado />) : <>{sesion && (tesorero ? <Resumen nombre={sesion.nombre} /> : <Inicio sesion={sesion} />)}</>} />
+        <Route path="/pagos" element={tesorero ? <PagosHechos /> : soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
+        <Route path="/pagos/registrar" element={soloTesorero(<RegistrarPago />)} />
+        <Route path="/beneficiarios" element={soloTesorero(<Beneficiarios />)} />
+        <Route path="/cobros" element={soloTesorero(<Cobros />)} />
+        <Route path="/cobros/nuevo" element={soloTesorero(<EditarCobro />)} />
+        <Route path="/cobros/:id/corregir" element={soloTesorero(<EditarCobro />)} />
+        <Route path="/valores" element={soloTesorero(<Valores />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
         <Route path="/noticias" element={<>{sesion && <Noticias sesion={sesion} />}</>} />
         <Route path="/noticias/nueva" element={editor} />

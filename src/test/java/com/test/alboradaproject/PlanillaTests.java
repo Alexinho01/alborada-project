@@ -170,6 +170,16 @@ class PlanillaTests {
     }
 
     @Test
+    void unInactivoSigueMientrasDebaAlgoDeOtroAnio() throws Exception {
+        long ana = inscribir("Ana", "99000090-5", "Scouts");
+        beneficiarioRepo.findById(ana).orElseThrow().setActivo(false);
+
+        assertThat(JsonPath.<List<Object>>read(planilla("?anio=2030"), "$.personas")).isEmpty();
+        deudaVieja(ana, "2025-11", "PENDIENTE");
+        assertThat(atrasado(planilla("?anio=2030"), "Ana")).isEqualTo(7000);
+    }
+
+    @Test
     void enEneroSigueLaCredencialAnteriorYDespuesVence() throws Exception {
         Usuario apoderado = usuario("Carla", "ROLE_APODERADO");
         cobroService.agregarCredencial(apoderado.getId(), admin.getId(), "ROLE_ADMIN");
