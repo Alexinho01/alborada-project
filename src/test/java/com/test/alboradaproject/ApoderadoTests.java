@@ -95,6 +95,16 @@ class ApoderadoTests {
     }
 
     @Test
+    void laCuentaDeOtraPersonaNoSeLiga() throws Exception {
+        usuario("tio@prueba.invalid", "+56900000024", "ROLE_APODERADO").setNombre("Otra Persona");
+
+        agregar(admin, nino, "900000024").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Ese celular o correo ya lo usa otra persona. "
+                        + "Revísalo con la familia o pídele ayuda al administrador"));
+        assertThat(apoderados(nino)).hasSize(1);
+    }
+
+    @Test
     void quitarDejaLaCuentaActivaYConSuOtroBeneficiario() throws Exception {
         quitar(admin, nino, mama).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.detail").value("Debe quedar al menos un apoderado"));
@@ -207,7 +217,7 @@ class ApoderadoTests {
     private long inscribir(String rut) throws Exception {
         String cuerpo = """
                 {"nombre": "Niño %s", "unidadId": %d,
-                 "apoderado": {"nombre": "Mamá Ficticia", "telefono": "900000021"}}
+                 "apoderado": {"nombre": "Rosa Ficticia", "telefono": "900000021"}}
                 """.formatted(rut, unidad("Scouts").getId());
         String respuesta = enviar(admin, post("/api/beneficiarios/inscribir"), cuerpo)
                 .andExpect(status().isCreated())
@@ -217,7 +227,7 @@ class ApoderadoTests {
 
     private ResultActions agregar(MockHttpSession sesion, long beneficiario, String telefono) throws Exception {
         return enviar(sesion, post("/api/beneficiarios/{id}/apoderados", beneficiario),
-                "{\"nombre\": \"Papá Ficticio\", \"telefono\": \"%s\"}".formatted(telefono));
+                "{\"nombre\": \"Rosa Ficticia\", \"telefono\": \"%s\"}".formatted(telefono));
     }
 
     private long agregado(long beneficiario, String telefono) throws Exception {
@@ -256,7 +266,7 @@ class ApoderadoTests {
 
     private Usuario usuario(String correo, String telefono, String rol) {
         Usuario u = new Usuario();
-        u.setNombre("Prueba");
+        u.setNombre("Rosa Ficticia");
         u.setEmail(correo);
         u.setTelefono(telefono);
         u.setContrasena(encoder.encode(CLAVE));

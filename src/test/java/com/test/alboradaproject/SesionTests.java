@@ -444,7 +444,7 @@ class SesionTests {
 
     private Usuario usuario(String correo, String telefono, String... roles) {
         Usuario u = new Usuario();
-        u.setNombre("Prueba");
+        u.setNombre("Apoderado Prueba");
         u.setEmail(correo);
         u.setTelefono(telefono);
         u.setContrasena(encoder.encode(CLAVE));

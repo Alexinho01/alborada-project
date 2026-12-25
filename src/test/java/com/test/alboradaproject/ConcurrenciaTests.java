@@ -231,7 +231,7 @@ class ConcurrenciaTests {
     @BeforeEach
     void crearUsuario() {
         usuario = new Usuario();
-        usuario.setNombre("Prueba");
+        usuario.setNombre("Apoderado Prueba");
         usuario.setEmail("simultaneo@prueba.invalid");
         usuario.setContrasena("anterior");
         usuario.getRoles().add(roleRepo.findByNombre("ROLE_APODERADO").orElseThrow());
@@ -333,7 +333,7 @@ class ConcurrenciaTests {
         }).when(beneficiarioRepo).existsByRut("99000017-4");
         Usuario otro = usuarioRepo.findByTelefono("+56900000078").orElseGet(() -> {
             Usuario u = new Usuario();
-            u.setNombre("Prueba");
+            u.setNombre("Apoderado Prueba");
             u.setTelefono("+56900000078");
             return usuarioRepo.save(u);
         });
@@ -410,7 +410,7 @@ class ConcurrenciaTests {
         AtomicInteger turno = new AtomicInteger();
 
         assertThat(aLaVez(() -> {
-            apoderadoService.agregar(id, new ApoderadoRequest("Prueba", null, telefonos[turno.getAndIncrement()]),
+            apoderadoService.agregar(id, new ApoderadoRequest("Apoderado Prueba", null, telefonos[turno.getAndIncrement()]),
                     usuario.getId(), "ROLE_ADMIN");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
@@ -421,7 +421,7 @@ class ConcurrenciaTests {
     void dosBajasSimultaneasDejanUnApoderado() throws Exception {
         Long id = beneficiarioService.inscribirNuevo(inscripcion("99000015-8", usuario.getEmail(), null),
                 usuario.getId(), "ROLE_ADMIN").id();
-        Long otro = apoderadoService.agregar(id, new ApoderadoRequest("Prueba", null, "900000078"),
+        Long otro = apoderadoService.agregar(id, new ApoderadoRequest("Apoderado Prueba", null, "900000078"),
                 usuario.getId(), "ROLE_ADMIN").id();
         demorarElRegistro();
         Long[] quitados = {usuario.getId(), otro};
@@ -467,7 +467,7 @@ class ConcurrenciaTests {
         }).when(usuarioRepo).findByTelefono("+56900000077");
 
         assertThat(aLaVez(() -> {
-            usuarioService.crear(new UsuarioRequest("Prueba", null, "900000077", Set.of("ROLE_APODERADO"), null),
+            usuarioService.crear(new UsuarioRequest("Apoderado Prueba", null, "900000077", Set.of("ROLE_APODERADO"), null),
                     usuario.getId(), "ROLE_ADMIN");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);

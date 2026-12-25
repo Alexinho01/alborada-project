@@ -20,6 +20,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -311,6 +312,11 @@ public class UsuarioService {
             return new CuentaApoderado(nueva, true);
         }
 
+        // La familia cambia su propio celular o correo: podría haber puesto el de otra persona
+        if (!mismaPersona(contacto.nombre(), cuenta.getNombre())) {
+            throw error(HttpStatus.CONFLICT, "Ese celular o correo ya lo usa otra persona. "
+                    + "Revísalo con la familia o pídele ayuda al administrador");
+        }
         if (!cuenta.isActivo()) {
             throw error(HttpStatus.BAD_REQUEST, "La cuenta del apoderado está inactiva");
         }
@@ -318,6 +324,20 @@ public class UsuarioService {
             agregarRol(cuenta, apoderado, operador, rol);
         }
         return new CuentaApoderado(cuenta, false);
+    }
+
+    // Dos palabras iguales bastan: una misma persona puede escribir uno o dos nombres y apellidos
+    private static boolean mismaPersona(String uno, String otro) {
+        Set<String> palabras = palabras(uno);
+        palabras.retainAll(palabras(otro));
+        return palabras.size() >= 2;
+    }
+
+    // "de la" se repite en apellidos de personas distintas
+    private static Set<String> palabras(String nombre) {
+        return Arrays.stream(BeneficiarioService.comparable(nombre).split(" "))
+                .filter(p -> !Set.of("de", "del", "la", "las", "los", "y").contains(p))
+                .collect(Collectors.toSet());
     }
 
     @Transactional

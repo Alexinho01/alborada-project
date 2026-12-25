@@ -115,7 +115,7 @@ class InscripcionTests {
                 {"Uno Prueba", "\"correo\": \"Mama@prueba.invalid\""},
                 {"Dos Prueba", "\"telefono\": \"900000012\""}};
         for (String[] caso : casos) {
-            inscribir(admin, caso[0], "\"nombre\": \"Otro Nombre\", " + caso[1])
+            inscribir(admin, caso[0], "\"nombre\": \"ana  Pruéba\", " + caso[1])
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.apoderado.nombre").value(cuenta.getNombre()))
                     .andExpect(jsonPath("$.apoderado.cuentaNueva").value(false))
@@ -129,12 +129,33 @@ class InscripcionTests {
     }
 
     @Test
+    void elContactoDeOtraPersonaNoSeLiga() throws Exception {
+        // Como si otra familia hubiera escrito por error este celular en su cuenta
+        Usuario otra = usuario("otra@prueba.invalid", "+56900000020", "ROLE_RESPONSABLE_UNIDAD");
+        otra.setUnidad(unidad("Scouts"));
+        otra.setNombre("María de la Fuente Prueba");
+        long beneficiarios = beneficiarioRepo.count();
+
+        for (String nombre : new String[]{"Juan de la Cruz", "María Inventada"}) {
+            inscribir(admin, "Niño Ficticio", "\"nombre\": \"" + nombre + "\", \"telefono\": \"900000020\"")
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("Ese celular o correo ya lo usa otra persona. "
+                            + "Revísalo con la familia o pídele ayuda al administrador"));
+        }
+
+        assertThat(beneficiarioRepo.count()).isEqualTo(beneficiarios);
+        assertThat(otra.getRoles()).extracting(Role::getNombre).containsExactly("ROLE_RESPONSABLE_UNIDAD");
+        inscribir(admin, "Niño Ficticio", "\"nombre\": \"Maria Fuente\", \"telefono\": \"900000020\"")
+                .andExpect(status().isCreated());
+    }
+
+    @Test
     void unDirigenteConCuentaRecibeElRolDeApoderado() throws Exception {
         Usuario dirigente = usuario("dirigente@prueba.invalid", null, "ROLE_RESPONSABLE_UNIDAD");
         dirigente.setUnidad(unidad("Scouts"));
         String hash = dirigente.getContrasena();
 
-        inscribir(admin, "Niño Prueba", "\"nombre\": \"Cuenta Prueba\", \"correo\": \"dirigente@prueba.invalid\"")
+        inscribir(admin, "Niño Prueba", "\"nombre\": \"Ana Prueba\", \"correo\": \"dirigente@prueba.invalid\"")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.apoderado.enlace").isEmpty());
 
@@ -330,7 +351,7 @@ class InscripcionTests {
 
     private Usuario usuario(String correo, String telefono, String rol) {
         Usuario u = new Usuario();
-        u.setNombre("Cuenta de " + correo);
+        u.setNombre("Ana Prueba de " + correo);
         u.setEmail(correo);
         u.setTelefono(telefono);
         u.setContrasena(encoder.encode(CLAVE));

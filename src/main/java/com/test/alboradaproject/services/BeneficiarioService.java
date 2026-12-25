@@ -156,7 +156,7 @@ public class BeneficiarioService {
     }
 
     // Sin mayúsculas, tildes ni espacios de más; la ñ sigue siendo otra letra
-    private String comparable(String nombre) {
+    static String comparable(String nombre) {
         return Normalizer.normalize(nombre, Normalizer.Form.NFD)
                 .replaceAll("[\\u0300\\u0301\\u0308]", "")
                 .toLowerCase(Locale.ROOT)
