@@ -30,6 +30,7 @@ function Celda({ deuda, persona, que }: { deuda: DeudaPlanilla | undefined; pers
     )
   }
   if (deuda.estado === 'VENCIDA') return <span className="ce no">Vencida</span>
+  if (deuda.estado === 'PERDONADA') return <span className="ce pe">Perdonada</span>
   return (
     <Link className={`ce ${deuda.atrasada ? 'de' : 'pp'}`} to={`/pagos/registrar?${clave(persona)}&deuda=${deuda.id}`} aria-label={`${deuda.atrasada ? 'Debe' : 'Falta'}: registrar el pago de ${que}, ${persona.nombre}`}>
       {deuda.atrasada ? 'Debe' : 'Falta'}
@@ -133,6 +134,11 @@ export default function Planilla({ datos, grupos, cobros, totales, general, fich
                     {p.nombre}
                   </Link>
                   {(p.tipo !== 'BENEFICIARIO' || !p.activo) && <span className="s rl">{p.tipo === 'DIRIGENTE' ? 'Dirigente' : p.tipo === 'APODERADO' ? 'Apoderado' : 'Inactivo'}</span>}
+                  {!fichas && p.tipo === 'BENEFICIARIO' && p.beneficiarioId && (
+                    <Link className="lk s" to={`/beneficiarios/${p.beneficiarioId}/cambios`} aria-label={`${p.activo ? 'Receso o retiro' : 'Vuelta'} de ${p.nombre}`}>
+                      {p.activo ? 'Receso o retiro' : 'Vuelta'}
+                    </Link>
+                  )}
                   {fichas && p.tipo === 'BENEFICIARIO' && p.beneficiarioId && (
                     <Link className="lk s" to={`/beneficiarios/${p.beneficiarioId}`} aria-label={`Ficha de ${p.nombre}`}>
                       Ficha

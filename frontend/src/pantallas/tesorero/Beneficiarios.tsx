@@ -92,6 +92,10 @@ function Contenido({ datos, fichas, listo }: { datos: Datos; fichas: boolean; li
               Debe
             </span>
             <span>
+              <i className="ce pe" />
+              Perdonada
+            </span>
+            <span>
               <i className="ce pp" />
               Falta, aún en plazo
             </span>

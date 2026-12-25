@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
+import { situacionEnPalabras, type Inactivo } from '../../cambios'
 import Contactos from '../../componentes/dirigente/Contactos'
 import { porPatrulla } from '../../componentes/dirigente/orden'
 import Patrullas from '../../componentes/dirigente/Patrullas'
@@ -23,6 +24,29 @@ const faltas = {
   im: ['Sin autorización', (p: Persona) => !p.autorizaImagen],
 } as const
 type Falta = keyof typeof faltas
+
+function Fuera({ lista, conUnidad }: { lista: Inactivo[]; conUnidad: boolean }) {
+  if (!lista.length) return null
+  return (
+    <section className="caja" style={{ marginTop: 24 }}>
+      <h2>En receso o retirados</h2>
+      {lista.map((p) => (
+        <div key={p.id} className="li">
+          <span>
+            <b>{p.nombre}</b>
+            <span className="s">
+              {conUnidad && `${p.unidad}. `}
+              {situacionEnPalabras(p.situacion, p.desde)}
+            </span>
+          </span>
+          <Link className="lk" to={`/beneficiarios/${p.id}`} aria-label={`Ficha de ${p.nombre}`}>
+            Ver ficha
+          </Link>
+        </div>
+      ))}
+    </section>
+  )
+}
 
 export default function Beneficiarios({ sesion }: { sesion: Sesion }) {
   const { datos, error, reintentar } = useCarga<Lista>('/api/lista')
@@ -106,6 +130,7 @@ export default function Beneficiarios({ sesion }: { sesion: Sesion }) {
               </>
             )}
           </section>
+          {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && <Fuera lista={(datos.inactivos ?? []).filter((p) => !uni || p.unidad === uni)} conUnidad={!propia && !uni} />}
         </>
       )}
       {administrando && (

@@ -13,6 +13,9 @@ export interface Beneficiario {
   nombre: string
   unidad: string
   activo: boolean
+  // Para un inactivo: en receso o retirado, y desde cuándo
+  situacion?: 'PARTICIPA' | 'RECESO' | 'RETIRO' | 'INACTIVO'
+  desde?: string | null
   credencialPagada: boolean
   // El backend no la manda a un Asistente de Unidad
   deudaPendiente: number | null
@@ -27,7 +30,7 @@ export interface Deuda {
   // Lo pagado de a poco en un campamento
   abonado?: number
   campamentoId?: number | null
-  estado: 'PENDIENTE' | 'PAGADO' | 'ANULADA' | 'VENCIDA'
+  estado: 'PENDIENTE' | 'PAGADO' | 'ANULADA' | 'VENCIDA' | 'PERDONADA'
   vence: string
   atrasada: boolean
   fechaPago: string | null

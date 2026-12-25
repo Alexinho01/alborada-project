@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
-import { api } from '../../api'
+import CambiosDe from '../../componentes/cambios/CambiosDe'
 import Apoderados from '../../componentes/dirigente/Apoderados'
 import CobrosFicha from '../../componentes/dirigente/CobrosFicha'
 import { EditarContacto, EditarProgresion } from '../../componentes/dirigente/EditarFicha'
@@ -16,28 +16,26 @@ import { useAviso } from '../../useAviso'
 import { useCarga } from '../../useCarga'
 import '../../dirigentes.css'
 
-function AsistenciaDe({ persona, propia }: { persona: Persona; propia: boolean }) {
+function AsistenciaDe({ id }: { id: number }) {
   const hoy = hoyEnChile()
   const { nombre, desde, hasta } = periodos(hoy)[periodoDe(hoy)]
-  const [pedir] = useState(() => async () => {
-    // Un dirigente de unidad no la indica; uno de grupo sí
-    const unidad = propia ? undefined : (await api<{ id: number; nombre: string }[]>('GET', '/api/unidades')).find((u) => u.nombre === persona.unidad)
-    return api<Asistencia>('GET', `/api/asistencia?desde=${desde}&hasta=${hasta}${unidad ? `&unidadId=${unidad.id}` : ''}`)
-  })
-  const { datos, error } = useCarga(pedir)
-  const porcentaje = datos?.beneficiarios.find((p) => p.id === persona.id)?.porcentaje
+  // La de todas las unidades donde estuvo
+  const { datos, error } = useCarga<Asistencia>(`/api/beneficiarios/${id}/asistencia?desde=${desde}&hasta=${hasta}`)
+  const porcentaje = datos?.beneficiarios.find((p) => p.id === id)?.porcentaje
   return <>{error ? 'No se pudo cargar' : !datos ? 'Cargando' : porcentaje === undefined || porcentaje === null ? 'Sin listas todavía' : `${porcentaje} % de ${nombre.toLowerCase()}`}</>
 }
 
 interface Props {
   persona: Persona
+  // El que dejó la pantalla anterior, o el de un cambio recién guardado
+  estadoAviso: ReturnType<typeof useAviso>
   sesion: Sesion
   recargar: () => void
 }
 
-function Contenido({ persona: p, sesion, recargar }: Props) {
+function Contenido({ persona: p, sesion, recargar, estadoAviso }: Props) {
   const [editando, setEditando] = useState<'progresion' | 'contacto'>()
-  const [aviso, setAviso] = useAviso()
+  const [aviso, setAviso] = estadoAviso
   const deSuUnidad = deUnidad(sesion.rol)
   // El administrador corrige patrulla, etapa y contacto; los apoderados siguen siendo de la unidad
   const edita = deSuUnidad || sesion.rol === 'ROLE_ADMIN'
@@ -59,7 +57,7 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
         {p.etapaCorresponde && p.etapa !== p.etapaCorresponde && <span className="rojo" style={{ display: 'block' }}>Le corresponde {p.etapaCorresponde}</span>}
       </>,
     ],
-    ['Asistencia', <AsistenciaDe key="a" persona={p} propia={deSuUnidad} />],
+    ['Asistencia', <AsistenciaDe key="a" id={p.id} />],
     ['Credencial', <span className={p.credencialPagada ? 'et ok' : 'et'}>{p.credencialPagada ? 'Pagada' : 'Falta'}</span>],
     ['Ficha médica', p.fichaMedica ? 'Entregada' : 'Falta'],
     ['Autorización de imagen', p.autorizaImagen ? 'Entregada' : 'Falta'],
@@ -103,6 +101,11 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
         </div>
         {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && <CobrosFicha id={p.id} />}
       </div>
+      {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && (
+        <div style={{ marginTop: 24 }}>
+          <CambiosDe id={p.id} nombre={p.nombre} unidad={p.unidad} rol={sesion.rol} />
+        </div>
+      )}
       {editando === 'progresion' && <EditarProgresion persona={p} cerrar={cerrar} listo={listo} />}
       {editando === 'contacto' && <EditarContacto persona={p} cerrar={cerrar} listo={listo} />}
     </>
@@ -111,12 +114,15 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
 
 export default function Ficha({ sesion }: { sesion: Sesion }) {
   const { id } = useParams()
+  const estadoAviso = useAviso()
   const { datos, error, reintentar } = useCarga<Lista>('/api/lista')
   const persona = datos?.beneficiarios.find((p) => p.id === Number(id))
+  // En receso o retirado: no está en la lista, pero se puede pedir su vuelta
+  const fuera = datos?.inactivos?.find((p) => p.id === Number(id))
 
   return (
     <>
-      <Tope titulo={persona?.nombre ?? 'Beneficiario'} pestana="Beneficiario">
+      <Tope titulo={persona?.nombre ?? fuera?.nombre ?? 'Beneficiario'} pestana="Beneficiario">
         <Link className="lk" to="/beneficiarios">Volver a Beneficiarios</Link>
       </Tope>
       {persona && (
@@ -129,10 +135,24 @@ export default function Ficha({ sesion }: { sesion: Sesion }) {
         <Fallo mensaje={error} reintentar={reintentar} />
       ) : !datos ? (
         <Cargando />
+      ) : fuera && sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' ? (
+        <div className="pila">
+          <div role="status">{estadoAviso[0] && <p className="aviso">{estadoAviso[0]}</p>}</div>
+          <CambiosDe id={fuera.id} nombre={fuera.nombre} unidad={fuera.unidad} rol={sesion.rol} />
+          <section className="caja">
+            <div className="li">
+              <span className="s">Asistencia</span>
+              <span>
+                <AsistenciaDe id={fuera.id} />
+              </span>
+            </div>
+          </section>
+          <CobrosFicha id={fuera.id} />
+        </div>
       ) : !persona ? (
         <p>No encontramos a esta persona.</p>
       ) : (
-        <Contenido key={persona.id} persona={persona} sesion={sesion} recargar={reintentar} />
+        <Contenido key={persona.id} persona={persona} sesion={sesion} recargar={reintentar} estadoAviso={estadoAviso} />
       )}
     </>
   )

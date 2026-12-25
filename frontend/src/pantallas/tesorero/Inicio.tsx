@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
+import AvisoCambios from '../../componentes/cambios/Aviso'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
 import { BarraPendientes } from '../../componentes/rendiciones/Pendientes'
@@ -165,7 +166,7 @@ function Resumen({ datos }: { datos: Planilla }) {
   const deudas = deudasDe(datos.personas)
   const beneficios = new Set(datos.cobros.filter((c) => c.beneficio).map((c) => c.id))
   const mesActual = hoyEnChile().slice(0, 7)
-  const delMes = deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes === mesActual)
+  const delMes = deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes === mesActual && d.estado !== 'PERDONADA')
   const pagadas = delMes.filter((d) => d.estado === 'PAGADO').length
   const parte = delMes.length ? pagadas / delMes.length : 0
   const angulo = Math.PI * (1 - parte)
@@ -317,6 +318,7 @@ export default function Inicio({ nombre, accion, antes }: Props) {
         {accion ?? <Button variant="primary" label="Registrar pago" href="/pagos/registrar" />}
       </Tope>
       <BarraPendientes />
+      <AvisoCambios />
       {antes}
       {error ? <Fallo mensaje={error} reintentar={reintentar} /> : !datos ? <Cargando /> : <Resumen datos={datos} />}
       <p className="s nota">(*) Un tercio para cada parte, como en 2025. El Consejo define los porcentajes. A cada unidad ya se le descontaron sus rendiciones transferidas, y al grupo y a formación, sus gastos.</p>

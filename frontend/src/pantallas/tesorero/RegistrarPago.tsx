@@ -105,7 +105,7 @@ function Forma({ persona, deudas, valores, marcada, saldos, recargar }: FormaPro
   const enCurso = useRef(false)
 
   const vigentes = deudas.filter((d) => esCuota(d) && d.estado !== 'ANULADA')
-  const adelantables = persona.beneficiarioId && persona.activo ? mesesAdelantables(hoy).filter((m) => !vigentes.some((d) => d.mes === m && d.estado === 'PAGADO')) : []
+  const adelantables = persona.beneficiarioId && persona.activo ? mesesAdelantables(hoy).filter((m) => !vigentes.some((d) => d.mes === m && (d.estado === 'PAGADO' || d.estado === 'PERDONADA'))) : []
   const valorDe = (mes: string) =>
     valores.filter((v) => v.tipo === 'CUOTA_MENSUAL' && v.desde.slice(0, 7) <= mes).sort((a, b) => b.desde.localeCompare(a.desde))[0]?.monto ?? 0
   // Las cuotas que todavía no existen y que el servidor creará

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
+import AvisoCambios from '../../componentes/cambios/Aviso'
 import { FilaEvento } from '../../componentes/calendario/Eventos'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
@@ -261,6 +262,7 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
           <Button variant="primary" label="Inscribir" onClick={() => irA('/beneficiarios/inscribir')} />
         </div>
       </Tope>
+      {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && <AvisoCambios />}
       <div className="g">
         <Seccion titulo={grupo ? 'Todo el grupo' : `Unidad ${propia}`} carga={lista} caja="caja burdeo">
           {(d) => <Resumen personas={d.beneficiarios} unidad={propia} />}

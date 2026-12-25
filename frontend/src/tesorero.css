@@ -157,6 +157,7 @@
   & .ce.de { background: var(--color-background-error-inverted); color: #fff; font-weight: 700; }
   & .ce.pp { border: 1.5px solid var(--color-border-emphasized); font-size: 0.75rem; }
   & .ce.no { color: var(--color-text-secondary); }
+  & .ce.pe { border: 1.5px dashed var(--color-border-emphasized); font-size: 0.6875rem; }
   & .ce.sa { background: light-dark(#dde8f7, #20334b); color: light-dark(#173a63, #c9def6); }
   & .planilla .ce.sa, & .planilla .ce.tr, & .planilla .ce.ef { font-size: 0.78125rem; }
   & a.ce { min-height: 44px; }

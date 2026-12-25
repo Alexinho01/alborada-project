@@ -11,6 +11,7 @@ function estado(d: Deuda) {
   if (d.estado === 'PAGADO') return <Badge variant="success" label="Pagada" />
   if (d.estado === 'VENCIDA') return <Badge variant="warning" label="Vencida" />
   if (d.estado === 'ANULADA') return <Badge label="Anulada" />
+  if (d.estado === 'PERDONADA') return <Badge label="Perdonada" />
   if (d.atrasada) return <Badge variant="error" label="Atrasada" />
   return <Badge variant="warning" label="Pendiente" />
 }
@@ -24,7 +25,7 @@ function periodo(d: Deuda) {
 function detalle(d: Deuda) {
   if (d.estado === 'PAGADO' && d.fechaPago) return [`Plazo: ${fecha(d.vence)}`, `Pagada el ${fecha(d.fechaPago)}`]
   if (d.estado === 'VENCIDA') return [`El plazo terminó el ${fecha(d.vence)}`, 'Ya no se paga']
-  if (d.estado === 'ANULADA') return [`Plazo: ${fecha(d.vence)}`, 'No hay que pagarla']
+  if (d.estado === 'ANULADA' || d.estado === 'PERDONADA') return [`Plazo: ${fecha(d.vence)}`, 'No hay que pagarla']
   return d.abonado ? [`Plazo: ${fecha(d.vence)}`, `Llevas ${monto(d.abonado)} de ${monto(d.monto)}`] : [`Plazo: ${fecha(d.vence)}`]
 }
 

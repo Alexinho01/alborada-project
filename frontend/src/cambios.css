@@ -1,0 +1,32 @@
+/* Las medidas de la maqueta de receso. Dentro de .tes, para ganarles a las reglas de p y h2 */
+.tes {
+  & .cb { display: grid; gap: 18px; min-width: 0; overflow-wrap: anywhere; }
+  & .cb .pila > h2 { margin: 0; }
+  & .cb-esce { display: block; width: 100%; aspect-ratio: 12 / 7; border-radius: 10px; }
+  & .cb-esce.ancha { height: 140px; aspect-ratio: auto; }
+  & .cb .caja.cb-persona { display: flex; align-items: center; gap: 14px; }
+  & .cb-persona > div { flex: 1; min-width: 0; }
+  & .cb-persona b, & .cb-persona .s { display: block; }
+  & .cb-que { display: grid; gap: 12px; }
+  & .cb-que > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 18px; }
+  & .caja.cb-opcion { display: grid; gap: 10px; align-content: start; border: 2px solid transparent; color: inherit; text-decoration: none; }
+  & .caja.cb-opcion:hover { border-color: var(--tit); }
+  & .cb-opcion b { color: var(--tit); font-size: 1.3125rem; }
+  & .cb-opcion .cb-esce { height: 120px; aspect-ratio: auto; }
+  & .cb .caja.cb-fila { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: center; }
+  & .cb-fila > div { display: grid; gap: 10px; justify-items: start; min-width: 0; }
+  & .cb-fila .cb-esce { height: 130px; aspect-ratio: auto; }
+  & .cb-ruta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  & .cb-pedir { display: grid; gap: 16px; max-width: 760px; min-width: 0; overflow-wrap: anywhere; }
+  & .cb-pedir ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+  & .cb-pedir li { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 12px; align-items: start; }
+  & .cb-pedir li > span { padding-top: 4px; }
+  & .cb-pedir li svg { width: 32px; height: 32px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--suave); fill: none; stroke: light-dark(#8c0a0a, #ff9b93); stroke-width: 3; stroke-linecap: round; }
+  & .cb-pedir li.si svg { background: #d9efd9; stroke: #1d5c2a; }
+
+  @media (min-width: 700px) {
+    & .cb .caja.cb-fila { grid-template-columns: 220px minmax(0, 1fr); }
+    & .cb-fila .cb-esce { height: auto; aspect-ratio: 12 / 7; }
+    & .cb-esce.ancha { height: 190px; }
+  }
+}

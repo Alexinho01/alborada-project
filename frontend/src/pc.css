@@ -94,6 +94,7 @@
 .casilla.pagada { background: var(--color-success-muted); color: var(--color-on-success-muted); }
 .casilla.debe { background: var(--color-background-error-inverted); color: var(--color-on-dark); font-weight: 700; }
 .casilla.porPagar, .casilla.vencida { background: var(--color-warning-muted); color: var(--color-on-warning-muted); font-weight: 700; font-size: 0.6875rem; }
+.casilla.perdonada { width: fit-content; padding-inline: 4px; border: 1.5px dashed var(--color-border-emphasized); font-size: 0.6875rem; }
 .casilla.sinCobro { color: var(--color-text-secondary); }
 .pc-historial th b, .pc-historial th span { display: block; }
 

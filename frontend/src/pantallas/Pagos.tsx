@@ -41,7 +41,9 @@ function Resumen({ titulo, detalle, valor, children }: { titulo: string; detalle
 const cuota = (d: Deuda) =>
   d.estado === 'PAGADO'
     ? { texto: 'Pagada', icono: Visto, fondo: 'var(--color-success-muted)', color: 'var(--color-on-success-muted)' }
-    : d.atrasada
+    : d.estado === 'PERDONADA'
+      ? { texto: 'Perdonada', icono: undefined, fondo: 'var(--color-background-muted)', color: 'var(--color-text-primary)' }
+      : d.atrasada
       ? { texto: 'Debe', icono: Exclamacion, fondo: 'var(--color-background-error-inverted)', color: 'var(--color-on-dark)' }
       : { texto: 'Por pagar', icono: Exclamacion, fondo: 'var(--color-warning-muted)', color: 'var(--color-on-warning-muted)' }
 
@@ -68,7 +70,7 @@ function Cuotas({ deudas, nombre }: { deudas: Deuda[]; nombre: string }) {
                     color: c.color,
                   }}
                 >
-                  <Icon icon={c.icono} color="inherit" />
+                  {c.icono ? <Icon icon={c.icono} color="inherit" /> : <span aria-hidden>–</span>}
                 </span>
                 <Text type="supporting" color="primary" aria-hidden>
                   {mesCorto(d.mes!)}

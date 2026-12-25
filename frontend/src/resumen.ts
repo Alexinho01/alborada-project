@@ -102,7 +102,7 @@ export function temporada(anioMes: string) {
 
 // La que manda cuando hay varias del mismo período: primero lo que falta pagar
 const laQueVale = (deudas: Deuda[]) =>
-  deudas.find((d) => d.estado === 'PENDIENTE') ?? deudas.find((d) => d.estado === 'PAGADO') ?? deudas.find((d) => d.estado === 'VENCIDA')
+  deudas.find((d) => d.estado === 'PENDIENTE') ?? deudas.find((d) => d.estado === 'PAGADO') ?? deudas.find((d) => d.estado === 'VENCIDA') ?? deudas.find((d) => d.estado === 'PERDONADA')
 
 export const cuotaDelMes = (deudas: Deuda[], anioMes: string) =>
   laQueVale(deudas.filter((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes === anioMes))
@@ -114,6 +114,7 @@ export function casilla(d: Deuda | undefined) {
   if (!d) return 'sinCobro'
   if (d.estado === 'PAGADO') return 'pagada'
   if (d.estado === 'VENCIDA') return 'vencida'
+  if (d.estado === 'PERDONADA') return 'perdonada'
   return d.atrasada ? 'debe' : 'porPagar'
 }
 

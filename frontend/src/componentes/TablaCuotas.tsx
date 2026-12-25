@@ -2,13 +2,14 @@ import { useState } from 'react'
 import { Button } from '@astryxdesign/core/Button'
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@astryxdesign/core/Table'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
+import { situacionEnPalabras } from '../cambios'
 import { mes, mesCorto, monto } from '../formato'
 import { aniosConCuotas, casilla, credencialDeTemporada, cuotaDelMes, estadoDeCuenta, temporada, type ConDeudas } from '../resumen'
 import type { Deuda } from '../tipos'
 import { Visto } from './Iconos'
 import LogoUnidad from './LogoUnidad'
 
-const textos = { pagada: 'Pagada', debe: 'Debe', porPagar: 'Por pagar', vencida: 'Vencida', sinCobro: 'Sin cobro' }
+const textos = { pagada: 'Pagada', debe: 'Debe', porPagar: 'Por pagar', vencida: 'Vencida', perdonada: 'Perdonada', sinCobro: 'Sin cobro' }
 const meses = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
 
 function Casilla({ deuda, periodo }: { deuda: Deuda | undefined; periodo: string }) {
@@ -32,7 +33,7 @@ export function Persona({ persona }: { persona: ConDeudas }) {
       <span className="pc-unidad">
         <LogoUnidad unidad={persona.unidad} />
         {persona.unidad}
-        {!persona.activo && ' (inactivo)'}
+        {!persona.activo && `. ${situacionEnPalabras(persona.situacion, persona.desde)}`}
       </span>
     </>
   )

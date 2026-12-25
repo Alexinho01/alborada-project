@@ -57,6 +57,8 @@ const InicioDirigente = lazy(() => import('./pantallas/dirigente/Inicio'))
 const Lista = lazy(() => import('./pantallas/dirigente/Beneficiarios'))
 const Ficha = lazy(() => import('./pantallas/dirigente/Ficha'))
 const CorregirDatos = lazy(() => import('./pantallas/dirigente/CorregirDatos'))
+const CambiosDeUno = lazy(() => import('./pantallas/cambios/DeUnaPersona'))
+const PorResponder = lazy(() => import('./pantallas/cambios/PorResponder'))
 const Asistencia = lazy(() => import('./pantallas/dirigente/Asistencia'))
 const PasarLista = lazy(() => import('./pantallas/dirigente/PasarLista'))
 
@@ -147,6 +149,8 @@ export default function App() {
   const soloDirigente = (pantalla: React.ReactNode) => (dirigente ? pantalla : <Navigate to="/" replace />)
   const unidad = !!sesion && deUnidad(sesion.rol)
   const soloUnidad = (pantalla: React.ReactNode) => (unidad ? pantalla : <Navigate to="/" replace />)
+  // El Asistente de Unidad no pide ni responde cambios; el apoderado y el comité tampoco
+  const conCambios = !!sesion && (tesorero || (dirigente && sesion.rol !== 'ROLE_ASISTENTE_UNIDAD'))
   // El comité solo tiene el calendario y su credencial
   const menosComite = (pantalla: React.ReactNode) => (comite ? <Navigate to="/" replace /> : pantalla)
 
@@ -172,6 +176,8 @@ export default function App() {
         <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios fichas={admin} />)} />
         <Route path="/beneficiarios/:id" element={sesion && (dirigente || admin) ? <Ficha sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/:id/corregir" element={sesion && (dirigente || admin) ? <CorregirDatos sesion={sesion} /> : <Navigate to="/" replace />} />
+        <Route path="/beneficiarios/:id/cambios" element={sesion && conCambios ? <CambiosDeUno sesion={sesion} /> : <Navigate to="/" replace />} />
+        <Route path="/cambios" element={sesion && conCambios ? <PorResponder sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/inscribir" element={soloDirigente(sesion && <Inscribir sesion={sesion} />)} />
         <Route path="/beneficiarios/:id/apoderado" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <SegundoApoderado /> : <Navigate to="/beneficiarios" replace />)} />
         <Route path="/atrasados" element={sesion && veAtrasados(sesion.rol) ? <Atrasados sesion={sesion} /> : <Navigate to="/" replace />} />

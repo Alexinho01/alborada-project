@@ -10,9 +10,10 @@ interface Props {
   enviar: () => Promise<unknown> | false
   cerrar: () => void
   children: React.ReactNode
+  accion?: string
 }
 
-export default function DialogoForma({ titulo, enviar, cerrar, children }: Props) {
+export default function DialogoForma({ titulo, enviar, cerrar, children, accion = 'Guardar' }: Props) {
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
@@ -46,7 +47,7 @@ export default function DialogoForma({ titulo, enviar, cerrar, children }: Props
           </div>
         )}
         <div className="acc">
-          <Button type="submit" variant="primary" label="Guardar" isLoading={enviando} />
+          <Button type="submit" variant="primary" label={accion} isLoading={enviando} />
           <Button variant="ghost" label="Cancelar" onClick={cerrar} />
         </div>
       </form>

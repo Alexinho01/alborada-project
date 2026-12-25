@@ -1,3 +1,4 @@
+import type { Inactivo } from './cambios'
 import type { Deuda } from './tipos'
 
 export type Marca = 'VINO' | 'FALTO' | 'JUSTIFICO'
@@ -31,6 +32,7 @@ export interface Persona {
 export interface Lista {
   cobros: { id: number; motivo: string; monto: number | null }[]
   beneficiarios: Persona[]
+  inactivos?: Inactivo[]
 }
 
 export interface Patrulla {

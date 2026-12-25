@@ -4,13 +4,15 @@ import type { Deuda } from '../../tipos'
 import { useCarga } from '../../useCarga'
 import { Cargando, Fallo } from '../Estados'
 
-const estado = (d: Deuda) => (d.estado === 'PAGADO' ? ['et ok', 'Pagado'] : d.atrasada || d.estado === 'VENCIDA' ? ['et debe', d.atrasada ? 'Atrasado' : 'Vencida'] : ['et', 'Pendiente'])
+const estado = (d: Deuda) => (d.estado === 'PAGADO' ? ['et ok', 'Pagado'] : d.estado === 'PERDONADA' ? ['et', 'Perdonada'] : d.atrasada || d.estado === 'VENCIDA' ? ['et debe', d.atrasada ? 'Atrasado' : 'Vencida'] : ['et', 'Pendiente'])
+
+const yaEsta = (d: Deuda) => d.estado === 'PAGADO' || d.estado === 'PERDONADA'
 
 export default function CobrosFicha({ id }: { id: number }) {
   const { datos, error, reintentar } = useCarga<Deuda[]>(`/api/beneficiarios/${id}/deudas`)
   const hoy = hoyEnChile()
   // Primero lo que falta pagar
-  const lista = (datos ?? []).filter((d) => d.estado !== 'ANULADA').sort((a, b) => Number(a.estado === 'PAGADO') - Number(b.estado === 'PAGADO') || a.vence.localeCompare(b.vence))
+  const lista = (datos ?? []).filter((d) => d.estado !== 'ANULADA').sort((a, b) => Number(yaEsta(a)) - Number(yaEsta(b)) || a.vence.localeCompare(b.vence))
   const falta = lista.filter((d) => d.estado === 'PENDIENTE')
 
   return (

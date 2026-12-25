@@ -6,6 +6,7 @@ import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import { situacionEnPalabras } from '../cambios'
 import MisCampamentos from '../componentes/campamentos/MisCampamentos'
 import ConPersonas from '../componentes/ConPersonas'
 import { Exclamacion, Visto } from '../componentes/Iconos'
@@ -84,9 +85,10 @@ function Fila({ p }: { p: ConDeudas }) {
   const irA = useNavigate()
   const cuenta = etiquetaDeCuenta(p.deudas)
   const credencial = p.credencialPagada ? 'Credencial pagada' : 'Credencial no pagada'
+  const fuera = p.activo ? '' : situacionEnPalabras(p.situacion, p.desde)
   return (
     <ClickableCard
-      label={`${p.nombre}, ${p.unidad}${p.activo ? '' : ', inactivo'}. ${cuenta.texto}. ${credencial}. Ver sus pagos`}
+      label={`${p.nombre}, ${p.unidad}${fuera && `, ${fuera}`}. ${cuenta.texto}. ${credencial}. Ver sus pagos`}
       onClick={() => {
         elegir(p.id)
         irA('/pagos')
@@ -96,7 +98,7 @@ function Fila({ p }: { p: ConDeudas }) {
         <StackItem size="fill" style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
           <VStack gap={0.5}>
             <Heading level={3}>{p.nombre}</Heading>
-            <Unidad nombre={p.unidad} nota={p.activo ? '' : ' (inactivo)'} />
+            <Unidad nombre={p.unidad} nota={fuera && `. ${fuera}`} />
             <Text type="supporting">{credencial}</Text>
           </VStack>
         </StackItem>
