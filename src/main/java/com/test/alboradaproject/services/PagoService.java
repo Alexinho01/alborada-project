@@ -1,5 +1,10 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.dto.PagoAnuladoFila;
+import com.test.alboradaproject.dto.PagoAnuladoResponse;
+import com.test.alboradaproject.repositories.RegistroCambioRepository;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import com.test.alboradaproject.domain.entities.Abono;
 import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Deuda;
@@ -58,6 +63,9 @@ public class PagoService {
     private AbonoRepository abonoRepo;
 
     @Autowired
+    private RegistroCambioRepository registroRepo;
+
+    @Autowired
     private CobroRepository cobroRepo;
 
     @Autowired
@@ -97,6 +105,23 @@ public class PagoService {
                 .map(p -> deudas.containsKey(p.id())
                         ? p.con(deudas.get(p.id()), usado.getOrDefault(p.id(), BigDecimal.ZERO))
                         : p)
+                .toList();
+    }
+
+    // El inicio del detalle lo escribe el sistema; lo que sigue a ": " es de quien anuló y no se lee
+    private static final Pattern ANULACION = Pattern.compile("^pago (\\d+), deudas \\[([\\d, ]*)]:");
+
+    public List<PagoAnuladoResponse> anulados(int pagina) {
+        List<PagoAnuladoFila> pagos = pagoRepo.anulados(PageRequest.of(pagina, 50));
+        Map<Long, List<Long>> ids = registroRepo.anulaciones(pagos.stream().map(p -> "pago " + p.id()).toList())
+                .stream().map(ANULACION::matcher).filter(Matcher::find)
+                .collect(Collectors.toMap(m -> Long.valueOf(m.group(1)), m -> Arrays.stream(m.group(2).split(", "))
+                        .filter(id -> !id.isEmpty()).map(Long::valueOf).toList()));
+        Map<Long, DeudaFila> deudas = deudaRepo.porIds(ids.values().stream().flatMap(List::stream).toList())
+                .stream().collect(Collectors.toMap(DeudaFila::id, d -> d));
+        return pagos.stream()
+                .map(p -> PagoAnuladoResponse.de(p, ids.getOrDefault(p.id(), List.of()).stream()
+                        .map(deudas::get).filter(Objects::nonNull).toList()))
                 .toList();
     }
 

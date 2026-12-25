@@ -5,6 +5,7 @@ import com.test.alboradaproject.dto.ApoderadoResponse;
 import com.test.alboradaproject.dto.BeneficiarioDetalleResponse;
 import com.test.alboradaproject.dto.BeneficiarioResponse;
 import com.test.alboradaproject.dto.BeneficiarioResumenResponse;
+import com.test.alboradaproject.dto.CorreccionRequest;
 import com.test.alboradaproject.dto.DeudaDetalleResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.Sesion;
@@ -42,6 +43,13 @@ public class BeneficiarioController {
     public BeneficiarioDetalleResponse ver(@PathVariable Long id,
                                            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return consultaService.beneficiario(id, sesion.id(), Sesion.rol(auth));
+    }
+
+    @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void corregir(@PathVariable Long id, @RequestBody CorreccionRequest datos,
+                         @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        beneficiarioService.corregir(id, datos, sesion.id(), Sesion.rol(auth));
     }
 
     @GetMapping("/{id}/deudas")

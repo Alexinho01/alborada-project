@@ -63,6 +63,19 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             where d.pago.id = :pagoId or exists (select 1 from Abono a where a.deuda = d and a.pago.id = :pagoId)""")
     Optional<Long> usuarioDelPago(Long pagoId);
 
+    // Las de los pagos anulados: ya no apuntan al pago y sus ids salen del registro
+    @Query("""
+            select new com.test.alboradaproject.dto.DeudaFila(
+                p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
+                d.abonado, case when c.dirigentes is not null then c.id end)
+            from Deuda d left join d.pago p
+            left join d.beneficiario b left join b.unidad bu
+            left join d.usuario u left join d.cobro c
+            where d.id in :ids
+            order by d.id""")
+    List<DeudaFila> porIds(Collection<Long> ids);
+
     // Quiénes van a esos campamentos
     @Query("""
             select new com.test.alboradaproject.dto.PersonaCampamentoFila(

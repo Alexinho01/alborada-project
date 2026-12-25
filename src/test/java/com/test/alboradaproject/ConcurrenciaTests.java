@@ -2,6 +2,7 @@ package com.test.alboradaproject;
 
 import com.test.alboradaproject.domain.entities.Costo;
 import com.test.alboradaproject.dto.AbonoRequest;
+import com.test.alboradaproject.dto.CorreccionRequest;
 import com.test.alboradaproject.dto.CampamentoRequest;
 import com.test.alboradaproject.services.CampamentoService;
 import com.test.alboradaproject.domain.entities.Solicitud;
@@ -65,6 +66,8 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.Callable;
@@ -709,6 +712,19 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(transferenciaRepo.count()).isOne();
+    }
+
+    @Test
+    void dosCorreccionesConElMismoRutDejanUna() throws Exception {
+        Queue<Long> ninos = new ConcurrentLinkedQueue<>(List.of(inscribirEnMayo("99000092-1"),
+                inscribirEnMayo("99000093-K")));
+        demorar("EDITAR_BENEFICIARIO");
+
+        assertThat(aLaVez(() -> {
+            beneficiarioService.corregir(ninos.poll(), new CorreccionRequest("Ana", "99000095-6",
+                    LocalDate.of(2015, 3, 2), null), usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
     }
 
     @Test

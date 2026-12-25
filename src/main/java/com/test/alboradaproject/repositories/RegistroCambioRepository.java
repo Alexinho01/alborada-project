@@ -6,10 +6,17 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import java.util.Collection;
 import java.util.List;
 
 @Repository
 public interface RegistroCambioRepository extends JpaRepository<RegistroCambio, Long> {
+    // Las anulaciones de esos pagos, buscados por el "pago N" con que empieza el detalle
+    @Query("""
+            select r.detalle from RegistroCambio r
+            where r.accion = 'ANULAR_PAGO' and function('split_part', r.detalle, ',', 1) in :pagos""")
+    List<String> anulaciones(Collection<String> pagos);
+
     // Proyección y no entidades: cargar el Usuario traería sus roles uno por uno.
     // Con excluir se muestra todo menos esas acciones; ver suma las consultas (VER_*)
     @Query("""

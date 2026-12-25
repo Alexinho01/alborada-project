@@ -5,6 +5,7 @@ import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoResponse;
 import com.test.alboradaproject.dto.BeneficiarioResponse;
+import com.test.alboradaproject.dto.CorreccionRequest;
 import com.test.alboradaproject.dto.EnlaceResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
@@ -21,7 +22,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Clock;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 @Service
 public class BeneficiarioService {
@@ -63,23 +67,7 @@ public class BeneficiarioService {
         if (unidadId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La unidad es obligatoria");
         }
-        if (!textoValido(datos.nombre()) || !textoValido(datos.rut())) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
-                    "El nombre y el RUT son obligatorios, de hasta 255 caracteres");
-        }
-        if (datos.direccion() != null && datos.direccion().length() > 255) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La dirección no puede pasar de 255 caracteres");
-        }
-        if (datos.fechaNacimiento() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento es obligatoria");
-        }
-        if (datos.fechaNacimiento().isAfter(LocalDate.now(reloj))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento no puede ser futura");
-        }
-        String rut = normalizarRut(datos.rut());
-        if (rut == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El RUT no es válido");
-        }
+        String rut = revisarDatos(datos.nombre(), datos.rut(), datos.fechaNacimiento(), datos.direccion());
         if (beneficiarioRepo.existsByRut(rut)) {
             throw rutRepetido();
         }
@@ -97,16 +85,7 @@ public class BeneficiarioService {
         beneficiario.setUnidad(unidad);
         beneficiario.getApoderados().add(apoderado);
 
-        Beneficiario guardado;
-        try {
-            guardado = beneficiarioRepo.saveAndFlush(beneficiario);
-        } catch (DataIntegrityViolationException e) {
-            // Otra inscripción simultánea ganó con el mismo RUT. La base nombra la columna: "(rut)"
-            if (e.getMostSpecificCause().getMessage().contains("(rut)")) {
-                throw rutRepetido();
-            }
-            throw e;
-        }
+        Beneficiario guardado = guardar(beneficiario);
 
         cobroService.cobrarInscripcion(guardado.getId());
 
@@ -117,6 +96,83 @@ public class BeneficiarioService {
                 ? usuarioService.enlazar(apoderado, operadorId, rol)
                 : new EnlaceResponse(null, null);
         return BeneficiarioResponse.de(guardado, ApoderadoResponse.de(apoderado, cuenta.nueva(), enlace));
+    }
+
+    // La unidad no se cambia aquí. Vale también para un inactivo
+    @Transactional
+    public void corregir(Long id, CorreccionRequest datos, Long operadorId, String rol) {
+        Long unidadId = beneficiarioRepo.unidadDe(id).orElse(null);
+        // Los mismos que inscriben en esa unidad
+        if (!puedeInscribir(operadorId, rol, unidadId)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso sobre este beneficiario");
+        }
+        String rut = revisarDatos(datos.nombre(), datos.rut(), datos.fechaNacimiento(), datos.direccion());
+        Beneficiario beneficiario = beneficiarioRepo.findConBloqueoById(id).orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El beneficiario no existe"));
+        String nombre = datos.nombre().trim();
+        String direccion = datos.direccion() == null || datos.direccion().isBlank() ? null : datos.direccion();
+
+        List<String> cambios = new ArrayList<>();
+        if (!nombre.equals(beneficiario.getNombre())) {
+            cambios.add("nombre");
+        }
+        if (!rut.equals(beneficiario.getRut())) {
+            if (beneficiarioRepo.existsByRut(rut)) {
+                throw rutRepetido();
+            }
+            cambios.add("RUT");
+        }
+        if (!datos.fechaNacimiento().equals(beneficiario.getFechaNacimiento())) {
+            cambios.add("fecha de nacimiento");
+        }
+        if (!Objects.toString(direccion, "").equals(Objects.toString(beneficiario.getDireccion(), ""))) {
+            cambios.add("dirección");
+        }
+        if (cambios.isEmpty()) {
+            return;
+        }
+        beneficiario.setNombre(nombre);
+        beneficiario.setRut(rut);
+        beneficiario.setFechaNacimiento(datos.fechaNacimiento());
+        beneficiario.setDireccion(direccion);
+        guardar(beneficiario);
+        // Qué cambió, nunca los valores
+        registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "EDITAR_BENEFICIARIO",
+                "beneficiario " + id + ": " + String.join(", ", cambios));
+    }
+
+    // Lo que valida la inscripción y la corrección; devuelve el RUT normalizado
+    private String revisarDatos(String nombre, String rutEscrito, LocalDate nacimiento, String direccion) {
+        if (!textoValido(nombre) || !textoValido(rutEscrito)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "El nombre y el RUT son obligatorios, de hasta 255 caracteres");
+        }
+        if (direccion != null && direccion.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La dirección no puede pasar de 255 caracteres");
+        }
+        if (nacimiento == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento es obligatoria");
+        }
+        if (nacimiento.isAfter(LocalDate.now(reloj))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento no puede ser futura");
+        }
+        String rut = normalizarRut(rutEscrito);
+        if (rut == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El RUT no es válido");
+        }
+        return rut;
+    }
+
+    private Beneficiario guardar(Beneficiario beneficiario) {
+        try {
+            return beneficiarioRepo.saveAndFlush(beneficiario);
+        } catch (DataIntegrityViolationException e) {
+            // Otro cambio simultáneo ganó con el mismo RUT. La base nombra la columna: "(rut)"
+            if (e.getMostSpecificCause().getMessage().contains("(rut)")) {
+                throw rutRepetido();
+            }
+            throw e;
+        }
     }
 
     // Devuelve 12345678-5, o null si el formato o el dígito verificador (módulo 11) no calzan
