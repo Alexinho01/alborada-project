@@ -23,7 +23,7 @@ public record PlanillaResponse(int anio, List<Integer> anios, String temporada, 
     }
 
     public record Celda(Long id, TipoDeuda tipo, String mes, Long cobroId, BigDecimal monto, String estado,
-                        boolean atrasada, Medio medio) {
+                        boolean atrasada, Medio medio, BigDecimal abonado) {
     }
 
     public record Reparto(String unidad, BigDecimal total, BigDecimal grupo, BigDecimal formacion,

@@ -127,7 +127,7 @@ public class ConsultaService {
     private AtrasadoResponse atrasado(List<DeudaFila> filas, LocalDate hoy) {
         DeudaFila primera = filas.getFirst();
         return new AtrasadoResponse(primera.beneficiarioId(), primera.beneficiario(), primera.unidad(),
-                filas.stream().map(DeudaFila::monto).reduce(BigDecimal.ZERO, BigDecimal::add),
+                filas.stream().map(DeudaFila::falta).reduce(BigDecimal.ZERO, BigDecimal::add),
                 filas.stream().map(d -> DeudaDetalleResponse.de(d, hoy)).toList());
     }
 

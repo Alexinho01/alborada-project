@@ -5,6 +5,7 @@ import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
 import com.test.alboradaproject.dto.CredencialResponse;
 import com.test.alboradaproject.dto.DeudaBeneficioFila;
 import com.test.alboradaproject.dto.DeudaFila;
+import com.test.alboradaproject.dto.PersonaCampamentoFila;
 import com.test.alboradaproject.dto.PlanillaFila;
 import com.test.alboradaproject.dto.UnidadTotal;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -52,11 +53,24 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
                                                             String mesRef, String estado);
 
     // Solo el id: la persona se bloquea antes de leer el pago y sus deudas
-    @Query("select distinct d.beneficiario.id from Deuda d where d.pago.id = :pagoId")
+    @Query("""
+            select distinct d.beneficiario.id from Deuda d
+            where d.pago.id = :pagoId or exists (select 1 from Abono a where a.deuda = d and a.pago.id = :pagoId)""")
     Optional<Long> beneficiarioDelPago(Long pagoId);
 
-    @Query("select distinct d.usuario.id from Deuda d where d.pago.id = :pagoId")
+    @Query("""
+            select distinct d.usuario.id from Deuda d
+            where d.pago.id = :pagoId or exists (select 1 from Abono a where a.deuda = d and a.pago.id = :pagoId)""")
     Optional<Long> usuarioDelPago(Long pagoId);
+
+    // Quiénes van a esos campamentos
+    @Query("""
+            select new com.test.alboradaproject.dto.PersonaCampamentoFila(
+                d.cobro.id, d.id, b.id, b.nombre, bu.nombre, u.id, u.nombre, d.monto, d.abonado, d.estado)
+            from Deuda d left join d.beneficiario b left join b.unidad bu left join d.usuario u
+            where d.cobro.id in :cobroIds and d.estado <> 'ANULADA'
+            order by bu.id nulls last, b.nombre, u.nombre, d.id""")
+    List<PersonaCampamentoFila> delCampamento(Collection<Long> cobroIds);
 
     @Query("""
             select count(d) > 0 from Deuda d
@@ -111,7 +125,8 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
-                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
+                d.abonado)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
             left join d.usuario u
@@ -122,7 +137,8 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
-                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
+                d.abonado)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
             left join d.usuario u
@@ -133,22 +149,25 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
-                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
+                d.abonado)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u
-            where d.pago.id in :pagoIds
+            left join d.usuario u left join d.cobro c
+            where d.pago.id in :pagoIds and c.dirigentes is null
             order by d.id""")
     List<DeudaFila> dePagos(Collection<Long> pagoIds);
 
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
-                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha)
+                d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
+                d.abonado)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
             left join d.usuario u
             where d.estado = 'PENDIENTE' and d.vence < :hoy and (:todo = true or bu.id = :unidadId)
+              and b.id is not null
               and d.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
             order by d.vence, d.id""")
     List<DeudaFila> atrasadas(LocalDate hoy, boolean todo, Long unidadId);
@@ -157,7 +176,7 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             select new com.test.alboradaproject.dto.DeudaBeneficioFila(
                 d.cobro.id, d.beneficiario.id, d.id, d.monto, d.estado, p.medio, p.fecha, p.id)
             from Deuda d left join d.pago p
-            where d.cobro.id in :cobroIds""")
+            where d.cobro.id in :cobroIds and d.beneficiario is not null""")
     List<DeudaBeneficioFila> deBeneficios(Collection<Long> cobroIds);
 
     // Las cuotas pagadas de todos los años, según la unidad en que está hoy cada beneficiario
@@ -178,7 +197,7 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
     // Lo que muestra la planilla: las cuotas del año, la credencial de la temporada y esos cobros
     @Query("""
             select new com.test.alboradaproject.dto.PlanillaFila(
-                b.id, u.id, d.id, d.tipo, d.mesRef, c.id, d.monto, d.estado, d.vence, p.medio)
+                b.id, u.id, d.id, d.tipo, d.mesRef, c.id, d.monto, d.estado, d.vence, p.medio, d.abonado)
             from Deuda d left join d.beneficiario b left join d.usuario u
             left join d.cobro c left join d.pago p
             where d.estado <> 'ANULADA' and (

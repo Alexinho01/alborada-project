@@ -227,7 +227,7 @@ public class CobroService {
 
     @Transactional
     public void editar(Long cobroId, CobroEdicionRequest datos, Long operadorId, String rol) {
-        exigirQueNoSeaBeneficio(cobroId);
+        exigirCobroSimple(cobroId);
         corregir(cobroId, datos, operadorId, rol);
     }
 
@@ -286,7 +286,7 @@ public class CobroService {
 
     @Transactional
     public void anular(Long cobroId, String motivo, Long operadorId, String rol) {
-        exigirQueNoSeaBeneficio(cobroId);
+        exigirCobroSimple(cobroId);
         anularCobro(cobroId, motivo, operadorId, rol);
     }
 
@@ -302,7 +302,10 @@ public class CobroService {
                 "cobro " + cobroId + ": " + motivo);
     }
 
-    private void exigirQueNoSeaBeneficio(Long cobroId) {
+    private void exigirCobroSimple(Long cobroId) {
+        if (cobroRepo.existsByIdAndDirigentesNotNull(cobroId)) {
+            throw error(HttpStatus.CONFLICT, "Ese cobro es un campamento: corrígelo o anúlalo en Campamentos");
+        }
         if (cobroRepo.esBeneficio(cobroId)) {
             throw error(HttpStatus.CONFLICT, "Ese cobro es un beneficio: corrígelo o anúlalo en Beneficios");
         }
@@ -338,7 +341,7 @@ public class CobroService {
         return deudas.stream().anyMatch(d -> d.getEstado().equals("PAGADO"));
     }
 
-    private String limpiar(String texto, String campo) {
+    String limpiar(String texto, String campo) {
         String motivo = texto.strip().replaceAll("\\s+", " ");
         if (motivo.isEmpty() || motivo.length() > 200) {
             throw error(HttpStatus.BAD_REQUEST, campo + " es obligatorio, de hasta 200 caracteres");
@@ -346,7 +349,7 @@ public class CobroService {
         return motivo;
     }
 
-    private void exigirPlazoVigente(LocalDate vence) {
+    void exigirPlazoVigente(LocalDate vence) {
         if (vence.isBefore(LocalDate.now(reloj))) {
             throw error(HttpStatus.BAD_REQUEST, "El plazo no puede ser una fecha pasada");
         }
@@ -356,7 +359,7 @@ public class CobroService {
         return monto.stripTrailingZeros().toPlainString();
     }
 
-    private ResponseStatusException repetido() {
+    ResponseStatusException repetido() {
         return error(HttpStatus.CONFLICT, "Ese cobro ya existe, con el mismo motivo y plazo");
     }
 

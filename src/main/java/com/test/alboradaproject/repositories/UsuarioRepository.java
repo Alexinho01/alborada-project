@@ -63,6 +63,13 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
             order by u.nombre, u.id""")
     List<OpcionResponse> sinCredencial(String temporada);
 
+    @Query("""
+            select new com.test.alboradaproject.dto.OpcionResponse(u.id, u.nombre)
+            from Usuario u
+            where u.activo = true and exists (select 1 from u.roles r where r.nombre = 'ROLE_APODERADO')
+            order by u.nombre, u.id""")
+    List<OpcionResponse> apoderadosActivos();
+
     boolean existsByRolesNombre(String nombre);
 
     boolean existsByRolesNombreAndActivoTrueAndIdNot(String nombre, Long id);

@@ -1,5 +1,6 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Abono;
 import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Deuda.TipoDeuda;
@@ -10,6 +11,10 @@ import com.test.alboradaproject.dto.PagoRequest;
 import com.test.alboradaproject.dto.PagoResponse;
 import com.test.alboradaproject.dto.PagoResumenResponse;
 import com.test.alboradaproject.dto.SaldoUsado;
+import com.test.alboradaproject.dto.AbonoRequest;
+import com.test.alboradaproject.dto.PersonaCampamentoFila;
+import com.test.alboradaproject.repositories.AbonoRepository;
+import com.test.alboradaproject.repositories.CobroRepository;
 import com.test.alboradaproject.repositories.BeneficiarioRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.MovimientoSaldoRepository;
@@ -32,6 +37,7 @@ import java.time.YearMonth;
 import java.time.format.TextStyle;
 import java.util.*;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class PagoService {
@@ -47,6 +53,12 @@ public class PagoService {
 
     @Autowired
     private DeudaRepository deudaRepo;
+
+    @Autowired
+    private AbonoRepository abonoRepo;
+
+    @Autowired
+    private CobroRepository cobroRepo;
 
     @Autowired
     private BeneficiarioRepository beneficiarioRepo;
@@ -75,11 +87,12 @@ public class PagoService {
     public List<PagoResumenResponse> listar(int pagina, Pago.Medio medio) {
         List<Pago.Medio> medios = medio == null ? List.of(Pago.Medio.values()) : List.of(medio);
         List<PagoResumenResponse> pagos = pagoRepo.listar(medios, PageRequest.of(pagina, 50));
-        // Las deudas de toda la página en una sola consulta
-        Map<Long, List<DeudaFila>> deudas = deudaRepo.dePagos(pagos.stream().map(PagoResumenResponse::id).toList())
-                .stream().collect(Collectors.groupingBy(DeudaFila::pagoId));
-        Map<Long, BigDecimal> usado = movimientoRepo.usados(pagos.stream().map(PagoResumenResponse::id).toList())
-                .stream().collect(Collectors.toMap(SaldoUsado::pagoId, SaldoUsado::monto));
+        // Las deudas y los abonos de toda la página, en dos consultas
+        List<Long> ids = pagos.stream().map(PagoResumenResponse::id).toList();
+        Map<Long, List<DeudaFila>> deudas = Stream
+                .concat(deudaRepo.dePagos(ids).stream(), abonoRepo.dePagos(ids).stream())
+                .collect(Collectors.groupingBy(DeudaFila::pagoId));
+        Map<Long, BigDecimal> usado = movimientoRepo.usados(ids).stream().collect(Collectors.toMap(SaldoUsado::pagoId, SaldoUsado::monto));
         return pagos.stream()
                 .map(p -> deudas.containsKey(p.id())
                         ? p.con(deudas.get(p.id()), usado.getOrDefault(p.id(), BigDecimal.ZERO))
@@ -154,7 +167,7 @@ public class PagoService {
 
         Pago pago = new Pago();
         pago.setFecha(LocalDateTime.now(reloj));
-        BigDecimal total = aPagar.values().stream().map(Deuda::getMonto).reduce(BigDecimal.ZERO, BigDecimal::add);
+        BigDecimal total = aPagar.values().stream().map(Deuda::falta).reduce(BigDecimal.ZERO, BigDecimal::add);
         pago.setMonto(total);
         if (saldoUsado != null && saldoUsado.compareTo(total) > 0) {
             throw error(HttpStatus.CONFLICT, "El saldo usado es más que el total");
@@ -167,6 +180,9 @@ public class PagoService {
         pago.setRegistradoPor(usuarioRepo.getReferenceById(operadorId));
         pagoRepo.save(pago);
         for (Deuda d : aPagar.values()) {
+            if (d.deCampamento()) {
+                agregarAbono(d, pago, d.falta());
+            }
             d.setEstado(PAGADO);
             d.setPago(pago);
         }
@@ -211,7 +227,10 @@ public class PagoService {
         if (pago.getAnuladoFecha() != null) {
             throw error(HttpStatus.CONFLICT, "El pago ya está anulado");
         }
-        List<Deuda> deudas = deudaRepo.findByPagoId(pagoId);
+        // Las que completó y las que solo abonó
+        List<Deuda> deudas = Stream
+                .concat(deudaRepo.findByPagoId(pagoId).stream(), abonoRepo.deudasDe(pagoId).stream())
+                .distinct().toList();
         // Una credencial de una temporada terminada quedaría vencida, sin forma de registrarla otra vez
         LocalDate hoy = LocalDate.now(reloj);
         if (deudas.stream().anyMatch(d -> d.getTipo() == TipoDeuda.REGISTRO && d.getVence().isBefore(hoy))) {
@@ -252,6 +271,58 @@ public class PagoService {
         // El pago ya no apunta a sus deudas: los ids quedan solo aquí
         registroService.registrar(pago.getAnuladoPor(), rol, "ANULAR_PAGO",
                 "pago " + pagoId + ", deudas " + deudas.stream().map(Deuda::getId).sorted().toList() + ": " + motivo);
+    }
+
+    // Paga una parte de lo que falta de un campamento
+    @Transactional
+    public PagoResponse abonar(Long cobroId, AbonoRequest datos, Long operadorId, String rol) {
+        if (datos.medio() == Pago.Medio.SALDO) {
+            throw error(HttpStatus.BAD_REQUEST, "El medio es efectivo o transferencia");
+        }
+        BigDecimal monto = BigDecimal.valueOf(Montos.entero(datos.monto()));
+
+        valorRepo.bloquearValores();
+        cobroRepo.findConBloqueoById(cobroId).filter(c -> c.getDirigentes() != null)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El campamento no existe"));
+        PersonaCampamentoFila persona = deudaRepo.delCampamento(List.of(cobroId)).stream()
+                .filter(p -> p.deudaId().equals(datos.deudaId())).findFirst()
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "La deuda no existe"));
+        bloquear(persona.beneficiarioId(), persona.usuarioId());
+
+        Deuda deuda = deudaRepo.findById(datos.deudaId()).orElseThrow();
+        if (!deuda.getEstado().equals(PENDIENTE)) {
+            throw error(HttpStatus.CONFLICT, "Ya está pagado");
+        }
+        BigDecimal falta = deuda.falta();
+        if (monto.compareTo(falta) > 0) {
+            throw error(HttpStatus.CONFLICT, "Supera lo que falta: " + falta.stripTrailingZeros().toPlainString());
+        }
+        Pago pago = new Pago();
+        pago.setFecha(LocalDateTime.now(reloj));
+        pago.setMonto(monto);
+        pago.setMedio(datos.medio());
+        pago.setRegistradoPor(usuarioRepo.getReferenceById(operadorId));
+        pagoRepo.save(pago);
+        agregarAbono(deuda, pago, monto);
+        if (monto.compareTo(falta) == 0) {
+            deuda.setEstado(PAGADO);
+            deuda.setPago(pago);
+        }
+        registroService.registrar(pago.getRegistradoPor(), rol, "REGISTRAR_ABONO",
+                "cobro " + cobroId + ", pago " + pago.getId() + ", "
+                        + (persona.beneficiarioId() != null ? "beneficiario " + persona.beneficiarioId()
+                        : "usuario " + persona.usuarioId())
+                        + ", deudas [" + deuda.getId() + "], monto " + monto);
+        return new PagoResponse(pago.getId(), pago.getFecha(), monto, pago.getMedio(), List.of(new DeudaResponse(
+                deuda.getId(), deuda.getTipo(), "Abono " + deuda.getMotivo(), null, monto, BigDecimal.ZERO)));
+    }
+
+    private void agregarAbono(Deuda deuda, Pago pago, BigDecimal monto) {
+        Abono abono = new Abono();
+        abono.setDeuda(deuda);
+        abono.setPago(pago);
+        abono.setMonto(monto);
+        abonoRepo.save(abono);
     }
 
     // Para ligar un movimiento de saldo al pago recién creado

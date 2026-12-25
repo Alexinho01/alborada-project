@@ -3,7 +3,9 @@ package com.test.alboradaproject.repositories;
 import com.test.alboradaproject.domain.entities.Gasto;
 import com.test.alboradaproject.domain.entities.Gasto.Estado;
 import com.test.alboradaproject.domain.entities.Gasto.SaleDe;
+import com.test.alboradaproject.dto.CampamentoResponse;
 import com.test.alboradaproject.dto.CompraFila;
+import com.test.alboradaproject.dto.TotalCobro;
 import com.test.alboradaproject.dto.GastoFila;
 import com.test.alboradaproject.dto.PendienteFila;
 import java.time.LocalDate;
@@ -57,6 +59,24 @@ public interface GastoRepository extends JpaRepository<Gasto, Long> {
             where g.saleDe = :saleDe
               and g.estado <> com.test.alboradaproject.domain.entities.Gasto.Estado.ANULADO""")
     long gastado(SaleDe saleDe);
+
+    boolean existsByCostoId(Long costoId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.CampamentoResponse$Gasto(g.id, g.costo.id, g.fecha, g.que,
+                g.paraQue, g.monto, g.estado, g.motivo, u.nombre)
+            from Gasto g join g.usuario u
+            where g.saleDe = com.test.alboradaproject.domain.entities.Gasto.SaleDe.COBRO and g.cobro.id = :cobroId
+            order by g.fecha, g.id""")
+    List<CampamentoResponse.Gasto> delCampamento(Long cobroId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.TotalCobro(g.cobro.id, sum(cast(g.monto as BigDecimal)))
+            from Gasto g
+            where g.saleDe = com.test.alboradaproject.domain.entities.Gasto.SaleDe.COBRO
+              and g.estado <> com.test.alboradaproject.domain.entities.Gasto.Estado.ANULADO
+            group by g.cobro.id""")
+    List<TotalCobro> porCobro();
 
     @Query("select g.unidad.id from Gasto g where g.id = :id")
     Optional<Long> unidadDe(Long id);

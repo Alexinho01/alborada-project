@@ -75,7 +75,7 @@ public class PlanillaService {
                 .collect(Collectors.groupingBy(PlanillaFila::usuarioId));
         // Atrasado de cualquier año, con el mismo criterio que la lista de atrasados
         Map<Long, BigDecimal> atrasados = deudaRepo.atrasadas(hoy, true, null).stream()
-                .collect(Collectors.toMap(DeudaFila::beneficiarioId, DeudaFila::monto, BigDecimal::add));
+                .collect(Collectors.toMap(DeudaFila::beneficiarioId, DeudaFila::falta, BigDecimal::add));
 
         Map<Long, BigDecimal> saldos = movimientoRepo.saldos().stream()
                 .collect(Collectors.toMap(SaldoResponse::beneficiarioId, SaldoResponse::saldo));
@@ -127,7 +127,7 @@ public class PlanillaService {
         return filas.stream().map(f -> {
             boolean vencida = Deuda.credencialVencida(f.tipo(), f.estado(), f.vence(), hoy);
             return new Celda(f.id(), f.tipo(), f.mes(), f.cobroId(), f.monto(), vencida ? "VENCIDA" : f.estado(),
-                    !vencida && f.estado().equals("PENDIENTE") && f.vence().isBefore(hoy), f.medio());
+                    !vencida && f.estado().equals("PENDIENTE") && f.vence().isBefore(hoy), f.medio(), f.abonado());
         }).toList();
     }
 

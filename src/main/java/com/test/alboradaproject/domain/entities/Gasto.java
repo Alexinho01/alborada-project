@@ -12,7 +12,7 @@ import java.time.LocalDate;
 @Data
 public class Gasto {
 
-    // COBRO queda aprobado en la tabla; la API todavía no lo acepta
+    // COBRO es un campamento, y lleva además el costo al que corresponde
     public enum SaleDe {
         UNIDAD, GRUPO, FORMACION, COBRO
     }
@@ -52,6 +52,12 @@ public class Gasto {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private Cobro cobro;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "costo_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Costo costo;
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)

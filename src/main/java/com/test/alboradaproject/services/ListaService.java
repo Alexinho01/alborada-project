@@ -65,7 +65,7 @@ public class ListaService {
                 .collect(Collectors.groupingBy(DeudaBeneficioFila::beneficiarioId,
                         Collectors.toMap(DeudaBeneficioFila::cobroId, d -> d.estado().equals("PAGADO"))));
         Map<Long, BigDecimal> atrasados = sinMontos ? Map.of() : deudaRepo.atrasadas(hoy, todo, unidadId).stream()
-                .collect(Collectors.toMap(DeudaFila::beneficiarioId, DeudaFila::monto, BigDecimal::add));
+                .collect(Collectors.toMap(DeudaFila::beneficiarioId, DeudaFila::falta, BigDecimal::add));
 
         List<ListaResponse.Persona> personas = beneficiarioRepo
                 .lista(todo, unidadId, YearMonth.of(anio, Month.APRIL).toString()).stream()

@@ -5,7 +5,9 @@ import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.dto.CajaResponse;
 import com.test.alboradaproject.dto.DineroResponse;
 import com.test.alboradaproject.dto.PlanillaResponse.Reparto;
+import com.test.alboradaproject.dto.TotalCobro;
 import com.test.alboradaproject.dto.UnidadTotal;
+import com.test.alboradaproject.repositories.AbonoRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.GastoRepository;
 import com.test.alboradaproject.repositories.SolicitudRepository;
@@ -42,6 +44,30 @@ public class DineroService {
     @Autowired
     private SolicitudRepository solicitudRepo;
 
+    @Autowired
+    private AbonoRepository abonoRepo;
+
+    // La caja de un campamento es lo que juntó menos lo que gastó, y no entra al reparto
+    public Map<Long, Long> juntadoPorCobro() {
+        return porCobro(abonoRepo.porCobro());
+    }
+
+    public Map<Long, Long> gastadoPorCobro() {
+        return porCobro(gastoRepo.porCobro());
+    }
+
+    private Map<Long, Long> porCobro(List<TotalCobro> totales) {
+        return totales.stream().collect(Collectors.toMap(TotalCobro::cobroId, t -> t.total().longValueExact()));
+    }
+
+    // Lo que el grupo está poniendo en los campamentos que gastaron más de lo que juntaron
+    private long enContra() {
+        Map<Long, Long> juntado = juntadoPorCobro();
+        return gastadoPorCobro().entrySet().stream()
+                .mapToLong(g -> Math.max(0, g.getValue() - juntado.getOrDefault(g.getKey(), 0L)))
+                .sum();
+    }
+
     public DineroResponse calcular() {
         Map<Long, BigDecimal> cuotas = deudaRepo.cuotasPagadasPorUnidad().stream()
                 .collect(Collectors.toMap(UnidadTotal::unidadId, UnidadTotal::total));
@@ -61,7 +87,7 @@ public class DineroService {
             unidades.add(new DineroResponse.Unidad(unidad.getId(), unidad.getNombre(), recaudado, gastado,
                     recaudado + aporte - gastado, aporte));
         }
-        return new DineroResponse(CajaResponse.de(grupo, gastoRepo.gastado(SaleDe.GRUPO), aportes),
+        return new DineroResponse(CajaResponse.de(grupo, gastoRepo.gastado(SaleDe.GRUPO) + enContra(), aportes),
                 CajaResponse.de(formacion, gastoRepo.gastado(SaleDe.FORMACION), 0), unidades);
     }
 

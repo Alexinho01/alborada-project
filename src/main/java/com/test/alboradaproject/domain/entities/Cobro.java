@@ -32,6 +32,13 @@ public class Cobro {
 
     private Integer obligatorias;
 
+    // Solo un campamento: el monto es el precio del beneficiario y estos son el del apoderado
+    // y cuántos dirigentes van
+    @Column(precision = 10, scale = 2)
+    private BigDecimal montoApoderado;
+
+    private Integer dirigentes;
+
     // Sin unidad, el cobro es para todo el grupo
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unidad_id")

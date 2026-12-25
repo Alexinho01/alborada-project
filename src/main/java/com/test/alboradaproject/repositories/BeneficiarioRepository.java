@@ -27,7 +27,7 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
                 (select count(c) from Deuda c where c.beneficiario = b and c.mesRef = :temporada
                     and c.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
                     and c.estado = 'PAGADO'),
-                (select sum(p.monto) from Deuda p where p.beneficiario = b and p.estado = 'PENDIENTE'
+                (select sum(p.monto - p.abonado) from Deuda p where p.beneficiario = b and p.estado = 'PENDIENTE'
                     and (p.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
                         or p.vence >= :hoy)))
             from Beneficiario b join b.unidad un
@@ -90,4 +90,7 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
     // Con bloqueo para que dos cambios simultáneos no dejen tres apoderados ni ninguno
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Beneficiario> findConBloqueoById(Long id);
+
+    @Query("select b.id from Beneficiario b join b.apoderados a where a.id = :apoderadoId")
+    List<Long> idsDeApoderado(Long apoderadoId);
 }

@@ -53,6 +53,10 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
             order by c.vence, c.id""")
     List<CobroColumnaFila> deLaLista(boolean todo, Long unidadId, LocalDate desde, LocalDate hasta);
 
+    List<Cobro> findByDirigentesNotNullOrderByIdDesc();
+
+    boolean existsByIdAndDirigentesNotNull(Long id);
+
     @Query("select count(c) > 0 from Cobro c where c.id = :id and c.obligatorias is not null")
     boolean esBeneficio(Long id);
 

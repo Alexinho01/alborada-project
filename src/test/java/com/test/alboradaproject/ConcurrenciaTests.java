@@ -1,5 +1,9 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.domain.entities.Costo;
+import com.test.alboradaproject.dto.AbonoRequest;
+import com.test.alboradaproject.dto.CampamentoRequest;
+import com.test.alboradaproject.services.CampamentoService;
 import com.test.alboradaproject.domain.entities.Solicitud;
 import com.test.alboradaproject.dto.SolicitudRequest;
 import com.test.alboradaproject.repositories.SolicitudRepository;
@@ -123,6 +127,15 @@ class ConcurrenciaTests {
     private CobroRepository cobroRepo;
 
     @Autowired
+    private AbonoRepository abonoRepo;
+
+    @Autowired
+    private CostoRepository costoRepo;
+
+    @Autowired
+    private CampamentoService campamentoService;
+
+    @Autowired
     private AsistenciaRepository asistenciaRepo;
 
     @Autowired
@@ -210,6 +223,7 @@ class ConcurrenciaTests {
     void borrar() {
         reloj.soltar();
         new TransactionTemplate(transacciones).executeWithoutResult(t -> {
+            abonoRepo.deleteAll();
             var hijos = beneficiarioRepo.findAll().stream()
                     .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
@@ -219,6 +233,7 @@ class ConcurrenciaTests {
             solicitudRepo.deleteAll();
             boletaRepo.deleteAll();
             gastoRepo.deleteAll();
+            costoRepo.deleteAll();
             transferenciaRepo.deleteAll();
             unidadRepo.findAll().forEach(u -> u.setTesorero(null));
             movimientoRepo.deleteAll();
@@ -697,13 +712,30 @@ class ConcurrenciaTests {
     }
 
     @Test
+    void dosAbonosQueJuntosSuperanElPrecioDejanUno() throws Exception {
+        long nino = inscribirEnMayo("99000091-3");
+        long id = campamentoService.crear(new CampamentoRequest("Verano", LocalDate.of(2027, 1, 15), 0,
+                List.of(new CampamentoRequest.Costo("Bus", BigDecimal.valueOf(10000), 1, null, Costo.Pagan.TODOS)),
+                List.of(nino), null), usuario.getId(), "ROLE_TESORERO").id();
+        long deuda = campamentoService.ver(id).personas().getFirst().deudaId();
+        demorar("REGISTRAR_ABONO");
+
+        assertThat(aLaVez(() -> {
+            pagoService.abonar(id, new AbonoRequest(deuda, BigDecimal.valueOf(6000), Pago.Medio.EFECTIVO),
+                    usuario.getId(), "ROLE_TESORERO");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(abonoRepo.count()).isEqualTo(1);
+    }
+
+    @Test
     void dosGastosQueJuntosSuperanLoQueQuedaDejanUno() throws Exception {
         prepararRendiciones();
         demorar("ANOTAR_GASTO");
 
         assertThat(aLaVez(() -> {
             gastoService.anotar(new GastoRequest("Curso", null, BigDecimal.valueOf(6000), LocalDate.of(2026, 5, 1),
-                    Gasto.SaleDe.GRUPO, null), foto(), usuario.getId(), "ROLE_TESORERO");
+                    Gasto.SaleDe.GRUPO, null, null), foto(), usuario.getId(), "ROLE_TESORERO");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(gastoRepo.gastado(Gasto.SaleDe.GRUPO)).isEqualTo(6000);

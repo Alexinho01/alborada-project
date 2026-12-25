@@ -1,10 +1,13 @@
 package com.test.alboradaproject.domain.entities;
 
 import jakarta.persistence.*;
+import lombok.AccessLevel;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
+import lombok.Setter;
 import lombok.ToString;
 import org.hibernate.annotations.Check;
+import org.hibernate.annotations.Formula;
 
 import java.time.LocalDate;
 
@@ -67,4 +70,23 @@ public class Deuda {
     @ToString.Exclude
     @EqualsAndHashCode.Exclude
     private Cobro cobro;
+
+    // Lo cubierto por abonos de pagos vigentes; solo las deudas de un campamento tienen
+    @Formula("""
+            (select coalesce(sum(a.monto), 0) from abonos a join pagos p on p.id = a.pago_id
+             where a.deuda_id = id and p.anulado_fecha is null)""")
+    @Setter(AccessLevel.NONE)
+    private java.math.BigDecimal abonado;
+
+    public java.math.BigDecimal getAbonado() {
+        return abonado == null ? java.math.BigDecimal.ZERO : abonado;
+    }
+
+    public java.math.BigDecimal falta() {
+        return monto.subtract(getAbonado());
+    }
+
+    public boolean deCampamento() {
+        return cobro != null && cobro.getDirigentes() != null;
+    }
 }
