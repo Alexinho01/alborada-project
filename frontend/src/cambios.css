@@ -27,6 +27,8 @@
   @media (min-width: 700px) {
     & .cb .caja.cb-fila { grid-template-columns: 220px minmax(0, 1fr); }
     & .cb-fila .cb-esce { height: auto; aspect-ratio: 12 / 7; }
-    & .cb-esce.ancha { height: 190px; }
+    & .cb-que > div { grid-template-columns: repeat(auto-fit, minmax(250px, 360px)); }
+    & .cb-opcion .cb-esce, & .cb-esce.ancha { height: auto; aspect-ratio: 12 / 7; }
+    & .cb-esce.ancha { max-width: 420px; }
   }
 }
