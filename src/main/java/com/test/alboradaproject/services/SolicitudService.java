@@ -107,9 +107,10 @@ public class SolicitudService {
             solicitud.setAporte(aporte);
             detalle += ", pone el grupo " + aporte;
         } else {
-            // El motivo del rechazo queda solo en el registro
-            detalle += ": " + Montos.texto(datos.motivo(), 300, "el motivo del rechazo");
+            String motivo = Montos.texto(datos.motivo(), 300, "el motivo del rechazo");
+            detalle += ": " + motivo;
             solicitud.setEstado(Estado.RECHAZADA);
+            solicitud.setRespuesta(motivo);
         }
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol,
                 datos.aceptar() ? "ACEPTAR_SOLICITUD" : "RECHAZAR_SOLICITUD", detalle);
@@ -127,12 +128,13 @@ public class SolicitudService {
                 .findFirst().orElseThrow().queda();
         long usado = comprado.getOrDefault(s.unidadId(), 0L);
         return new SolicitudResponse(s.id(), s.unidadId(), s.unidad(), s.fecha(), s.monto(), s.motivo(), s.estado(),
-                s.aporte(), s.pedidaPor(), tiene, usado, Math.max(0, s.monto() - (tiene - usado)));
+                s.aporte(), s.respuesta(), s.pedidaPor(), tiene, usado, Math.max(0, s.monto() - (tiene - usado)));
     }
 
     private SolicitudResponse respuesta(Solicitud s) {
         return new SolicitudResponse(s.getId(), s.getUnidad().getId(), s.getUnidad().getNombre(), s.getFecha(),
-                s.getMonto(), s.getMotivo(), s.getEstado(), s.getAporte(), s.getUsuario().getNombre());
+                s.getMonto(), s.getMotivo(), s.getEstado(), s.getAporte(), s.getRespuesta(),
+                s.getUsuario().getNombre());
     }
 
     private ResponseStatusException conflicto(String mensaje) {

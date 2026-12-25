@@ -6,10 +6,10 @@ import java.time.LocalDate;
 
 // tiene, comprado y falta solo van en las que el tesorero tiene por revisar
 public record SolicitudResponse(Long id, Long unidadId, String unidad, LocalDate fecha, Long monto, String motivo,
-                                Estado estado, Long aporte, String pedidaPor, Long tiene, Long comprado, Long falta) {
+                                Estado estado, Long aporte, String respuesta, String pedidaPor, Long tiene, Long comprado, Long falta) {
 
     public SolicitudResponse(Long id, Long unidadId, String unidad, LocalDate fecha, Long monto, String motivo,
-                             Estado estado, Long aporte, String pedidaPor) {
-        this(id, unidadId, unidad, fecha, monto, motivo, estado, aporte, pedidaPor, null, null, null);
+                             Estado estado, Long aporte, String respuesta, String pedidaPor) {
+        this(id, unidadId, unidad, fecha, monto, motivo, estado, aporte, respuesta, pedidaPor, null, null, null);
     }
 }

@@ -48,4 +48,8 @@ public class Solicitud {
 
     // Lo que puso el grupo al aceptar
     private Long aporte;
+
+    // Por qué se rechazó
+    @Column(columnDefinition = "text")
+    private String respuesta;
 }

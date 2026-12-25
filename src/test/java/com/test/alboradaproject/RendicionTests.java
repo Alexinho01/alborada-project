@@ -463,6 +463,9 @@ class RendicionTests {
         responder(tesorero, mucho, false, "No hay").andExpect(status().isOk())
                 .andExpect(jsonPath("$.aporte").isEmpty());
         responder(tesorero, -1, true, null).andExpect(status().isNotFound());
+        // La unidad lee por qué se rechazó; la aceptada va sin respuesta
+        String suyas = leer(scouts, "/api/solicitudes/unidad");
+        assertThat(JsonPath.<List<String>>read(suyas, "$[*].respuesta")).containsExactly("No hay", null);
         assertThat(registro("RECHAZAR_SOLICITUD"))
                 .containsExactly("unidad " + unidadScouts + ", 20001: No hay");
     }

@@ -15,7 +15,7 @@ public interface SolicitudRepository extends JpaRepository<Solicitud, Long> {
     // De la más nueva a la más antigua; sin unidad, todas
     @Query("""
             select new com.test.alboradaproject.dto.SolicitudResponse(s.id, un.id, un.nombre, s.fecha, s.monto,
-                s.motivo, s.estado, s.aporte, u.nombre)
+                s.motivo, s.estado, s.aporte, s.respuesta, u.nombre)
             from Solicitud s join s.unidad un join s.usuario u
             where (:todas = true or un.id = :unidadId)
             order by s.fecha desc, s.id desc""")
