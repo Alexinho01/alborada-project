@@ -1,8 +1,10 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
 import Pendientes from '../../componentes/rendiciones/Pendientes'
 import SelectorMes from '../../componentes/rendiciones/SelectorMes'
+import SolicitudesPorRevisar from '../../componentes/rendiciones/SolicitudesPorRevisar'
 import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, monto } from '../../formato'
 import { haceMeses, nombreMes, type Rendicion } from '../../rendiciones'
@@ -31,6 +33,7 @@ function Mes({ mes }: { mes: string }) {
 
   if (error) return <Fallo mensaje={error} reintentar={reintentar} />
   if (!datos) return <Cargando />
+  const conAporte = datos.some((r) => r.aporte)
   const con = datos.filter((r) => r.compras.length || r.transferencia)
   return (
     <>
@@ -90,6 +93,11 @@ function Mes({ mes }: { mes: string }) {
                 <th scope="col" className="r">
                   Recaudado
                 </th>
+                {conAporte && (
+                  <th scope="col" className="r">
+                    Puso el grupo
+                  </th>
+                )}
                 <th scope="col" className="r">
                   Gastado
                 </th>
@@ -107,6 +115,11 @@ function Mes({ mes }: { mes: string }) {
                   <td className="r" data-l="Recaudado">
                     {monto(r.recaudado ?? 0)}
                   </td>
+                  {conAporte && (
+                    <td className="r" data-l="Puso el grupo">
+                      {monto(r.aporte ?? 0)}
+                    </td>
+                  )}
                   <td className="r" data-l="Gastado">
                     {monto(r.gastado ?? 0)}
                   </td>
@@ -126,18 +139,21 @@ function Mes({ mes }: { mes: string }) {
 export default function Todas() {
   const [parametros, setParametros] = useSearchParams()
   const [aviso] = useAviso()
+  // Aceptar una solicitud cambia el dinero de la unidad
+  const [version, setVersion] = useState(0)
   // El mes anterior es el que toca revisar y transferir
   const mes = parametros.get('mes') || haceMeses(1)
 
   return (
     <>
       <Tope titulo="Rendiciones" detalle="Las compras de cada unidad en un mes, cada una con su boleta. Se devuelven en una sola transferencia a su tesorero de unidad" aviso={aviso} />
+      <SolicitudesPorRevisar respondida={() => setVersion((v) => v + 1)} />
       <Pendientes />
       <div className="cab">
         <h2>Por mes</h2>
       </div>
       <SelectorMes valor={mes} cambiar={(m) => setParametros({ mes: m }, { replace: true })} />
-      <Mes key={mes} mes={mes} />
+      <Mes key={`${mes}-${version}`} mes={mes} />
     </>
   )
 }

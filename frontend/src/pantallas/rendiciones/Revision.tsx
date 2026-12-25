@@ -43,7 +43,7 @@ function Contenido({ r, recargar }: { r: Rendicion; recargar: () => void }) {
         : paga && !r.tesorero?.vigente
           ? 'La unidad debe elegir a su tesorero de unidad.'
           : quedaria < 0
-            ? `Supera el dinero de la unidad por ${monto(-quedaria)}. Puedes rechazar una compra.`
+            ? `Supera el dinero de la unidad por ${monto(-quedaria)}. La unidad puede pedir más dinero, o puedes rechazar una compra.`
             : ''
 
   async function hacer(accion: () => Promise<unknown>) {

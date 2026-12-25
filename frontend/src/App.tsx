@@ -41,6 +41,7 @@ const Registro = lazy(() => import('./pantallas/admin/Registro'))
 
 const MisRendiciones = lazy(() => import('./pantallas/rendiciones/MiUnidad'))
 const AgregarCompra = lazy(() => import('./pantallas/rendiciones/AgregarCompra'))
+const Pedir = lazy(() => import('./pantallas/rendiciones/Pedir'))
 const Rendiciones = lazy(() => import('./pantallas/rendiciones/Todas'))
 const Revision = lazy(() => import('./pantallas/rendiciones/Revision'))
 const Gastos = lazy(() => import('./pantallas/rendiciones/Gastos'))
@@ -184,6 +185,7 @@ export default function App() {
         <Route path="/beneficios/saldos/cargar" element={soloTesorero(<CargarSaldo />)} />
         <Route path="/rendiciones" element={unidad ? <MisRendiciones /> : soloTesorero(<Rendiciones />)} />
         <Route path="/rendiciones/agregar" element={soloUnidad(<AgregarCompra />)} />
+        <Route path="/rendiciones/pedir" element={sesion?.rol === 'ROLE_RESPONSABLE_UNIDAD' ? <Pedir /> : <Navigate to="/" replace />} />
         <Route path="/rendiciones/:unidadId/:mes" element={soloTesorero(<Revision />)} />
         <Route path="/gastos" element={soloTesorero(<Gastos />)} />
         <Route path="/gastos/nuevo" element={soloTesorero(<NuevoGasto />)} />

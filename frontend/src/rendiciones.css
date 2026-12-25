@@ -3,6 +3,9 @@
   & .barra-pendientes { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 20px; margin-bottom: 20px; padding: 8px 20px; border-radius: 10px; background: var(--suave); font-weight: 700; }
   & .pendientes { margin-bottom: 28px; }
   & .pendientes .t img { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+  & .falla-solicitud { margin-bottom: 12px; }
+  & .tus-solicitudes h2 { margin-bottom: 12px; }
+  & .pendientes .compra > .acc { flex: 1 1 100%; }
   & .elige-mes { width: min(100%, 240px); margin-bottom: 16px; }
   & .bloque { display: block; }
   & .un { min-width: max-content; white-space: nowrap; }
@@ -26,7 +29,7 @@
   & .arriba-rend { margin-bottom: 20px; }
   & .rep:has(.n) .caja.tres-montos { grid-template-columns: minmax(0, 1fr); }
   & .plani { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
-  & .plani > .pila > .caja { display: grid; gap: 10px; }
+  & .plani > .pila + .pila > .caja { display: grid; gap: 10px; }
   & .abajo-rend { margin-top: 28px; }
   & .tabs + .caja { margin-top: 16px; }
   & .fecha-total { padding: 12px; border-radius: 8px; background: var(--color-background-card); color: var(--color-text-primary); }
@@ -39,7 +42,7 @@
     & .tabla.montos td[data-l]::before { content: attr(data-l); display: block; color: var(--color-text-secondary); font-size: 0.78125rem; }
   }
   @media (min-width: 700px) {
-    & .rep:has(.n) .caja.tres-montos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    & .rep:has(.n) .caja.tres-montos { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
   }
   @media (min-width: 1100px) {
     & .plani { grid-template-columns: minmax(0, 1fr) 320px; }

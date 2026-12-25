@@ -1,6 +1,7 @@
 import { Link } from 'react-router'
 import { fecha, hoyEnChile, monto } from '../../formato'
 import { nombreMes, type Pendiente } from '../../rendiciones'
+import type { Solicitud } from '../../solicitudes'
 import { useCarga } from '../../useCarga'
 import { Cargando, Fallo } from '../Estados'
 import LogoUnidad from '../LogoUnidad'
@@ -10,16 +11,22 @@ const RUTA = '/api/rendiciones/pendientes'
 
 const sePuedeTransferir = (p: Pendiente) => hoyEnChile() >= p.seTransfiereDesde
 
-// La barra del Inicio: si la consulta falla, el Inicio sigue igual
+const cuantas = (n: number, una: string, varias: string) => (n ? `${n} ${n === 1 ? una : varias}` : '')
+
+// La barra del Inicio: lo que falla no se cuenta y el Inicio sigue igual
 export function BarraPendientes() {
-  const { datos } = useCarga<Pendiente[]>(RUTA)
-  const hoy = datos?.filter((p) => p.porRevisar > 0 || sePuedeTransferir(p)).length
-  if (!hoy) return null
+  const rendiciones = useCarga<Pendiente[]>(RUTA)
+  const solicitudes = useCarga<Solicitud[]>('/api/solicitudes')
+  const texto = [
+    cuantas(rendiciones.datos?.filter((p) => p.porRevisar > 0 || sePuedeTransferir(p)).length ?? 0, 'rendición', 'rendiciones'),
+    cuantas(solicitudes.datos?.filter((s) => s.estado === 'POR_REVISAR').length ?? 0, 'solicitud', 'solicitudes'),
+  ]
+    .filter(Boolean)
+    .join(' y ')
+  if (!texto) return null
   return (
     <div className="barra-pendientes">
-      <span>
-        {hoy} {hoy === 1 ? 'rendición' : 'rendiciones'} por revisar
-      </span>
+      <span>{texto} por revisar</span>
       <Link className="lk" to="/rendiciones">
         Revisar
       </Link>

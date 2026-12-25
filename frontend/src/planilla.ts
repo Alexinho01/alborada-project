@@ -47,13 +47,15 @@ export interface Planilla {
   personas: Persona[]
   reparto: Reparto[]
   // Lo que queda, descontadas las rendiciones transferidas y los gastos
-  dinero: { grupo: Caja; formacion: Caja; unidades: (Caja & { unidadId: number; unidad: string })[] }
+  dinero: { grupo: Caja; formacion: Caja; unidades: (Caja & { unidadId: number; unidad: string; aporte: number })[] }
 }
 
 export interface Caja {
   recaudado: number
   gastado: number
   queda: number
+  // Lo que el grupo puso a las unidades; gastado ya lo incluye
+  aportes?: number
 }
 
 export interface Cobro {

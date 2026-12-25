@@ -173,6 +173,12 @@ function DineroUnidad() {
             <span>Un tercio de las cuotas (*)</span>
             <b>{monto(d.recaudado ?? 0)}</b>
           </div>
+          {!!d.aporte && (
+            <div className="li">
+              <span>Puso el grupo</span>
+              <b>{monto(d.aporte)}</b>
+            </div>
+          )}
           <div className="li">
             <span>Gastado</span>
             <b>{monto(d.gastado ?? 0)}</b>

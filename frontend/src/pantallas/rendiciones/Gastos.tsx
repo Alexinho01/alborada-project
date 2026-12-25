@@ -41,7 +41,8 @@ function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void
         <div className="caja cuatro-montos">
           {[
             ['Queda del grupo', datos.grupo.queda],
-            ['Gastado del grupo', datos.grupo.gastado],
+            ['Gastado del grupo', datos.grupo.gastado - (datos.grupo.aportes ?? 0)],
+            ...(datos.grupo.aportes ? [['Aportes a unidades', datos.grupo.aportes]] : []),
             ['Queda de formación', datos.formacion.queda],
             ['Gastado de formación', datos.formacion.gastado],
           ].map(([titulo, n]) => (
@@ -82,7 +83,7 @@ function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void
         ))}
         {!visibles.length && <p>Todavía no hay gastos aquí.</p>}
       </section>
-      <p className="s nota">Los gastos de las unidades están en Rendiciones.</p>
+      <p className="s nota">Los gastos de las unidades están en Rendiciones.{!!datos.grupo.aportes && ' Los aportes a unidades son lo que el grupo puso al aceptar sus solicitudes.'}</p>
     </>
   )
 }

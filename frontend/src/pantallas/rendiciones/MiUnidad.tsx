@@ -5,6 +5,7 @@ import { Button } from '@astryxdesign/core/Button'
 import { Selector } from '@astryxdesign/core/Selector'
 import { api, type ErrorApi } from '../../api'
 import { Cargando, Fallo } from '../../componentes/Estados'
+import MisSolicitudes from '../../componentes/rendiciones/MisSolicitudes'
 import SelectorMes from '../../componentes/rendiciones/SelectorMes'
 import VerBoleta from '../../componentes/rendiciones/VerBoleta'
 import Tope from '../../componentes/Tope'
@@ -85,6 +86,7 @@ function Mes({ mes }: { mes: string }) {
           <div className="caja tres-montos">
             {[
               ['Recaudado (*)', r.recaudado],
+              ...(r.aporte ? [['Puso el grupo', r.aporte]] : []),
               ['Gastado', r.gastado],
               ['Queda para la unidad', r.queda],
             ].map(([titulo, n]) => (
@@ -97,6 +99,7 @@ function Mes({ mes }: { mes: string }) {
         </section>
       )}
       <div className="plani">
+        <div className="pila">
         <section className="caja">
           {!r.compras.length && <p>No hay compras en {nombreMes(mes)}.</p>}
           {r.compras.map((c) => (
@@ -117,6 +120,8 @@ function Mes({ mes }: { mes: string }) {
             </div>
           ))}
         </section>
+        {r.recaudado !== null && <MisSolicitudes />}
+        </div>
         <div className="pila">
           <Devolucion datos={r} recargar={reintentar} />
           <section className="caja">
@@ -131,6 +136,13 @@ function Mes({ mes }: { mes: string }) {
               </p>
             )}
           </section>
+          {r.recaudado !== null && (
+            <section className="caja">
+              <h2>¿No alcanza?</h2>
+              <p>Si la unidad necesita gastar más de lo que tiene, pídelo antes de comprar.</p>
+              <Button className="borde" label="Pedir más dinero" href="/rendiciones/pedir" />
+            </section>
+          )}
         </div>
       </div>
       {r.recaudado !== null && <p className="s nota">(*) Un tercio de las cuotas, como en 2025. El Consejo define los porcentajes.</p>}

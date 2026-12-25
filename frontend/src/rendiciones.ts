@@ -28,6 +28,8 @@ export interface Rendicion {
   recaudado: number | null
   gastado: number | null
   queda: number | null
+  // Lo que puso el grupo
+  aporte: number | null
 }
 
 export interface Pendiente {

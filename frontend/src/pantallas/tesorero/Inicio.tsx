@@ -120,8 +120,14 @@ function Parte({ titulo, caja, origen }: { titulo: string; caja: Caja; origen: s
         </div>
         <div className="li">
           <span>Gastado</span>
-          <b>{monto(caja.gastado)}</b>
+          <b>{monto(caja.gastado - (caja.aportes ?? 0))}</b>
         </div>
+        {!!caja.aportes && (
+          <div className="li">
+            <span>Aportes a unidades</span>
+            <b>{monto(caja.aportes)}</b>
+          </div>
+        )}
         <Link className="lk" to="/gastos">
           Ver gastos
         </Link>
@@ -210,6 +216,7 @@ function Resumen({ datos }: { datos: Planilla }) {
                 </span>
                 <span className="n">{monto(r.queda)}</span>
                 <span className="s">{r.gastado ? `${monto(r.gastado)} gastado` : 'Sin gastos'}</span>
+                {!!r.aporte && <span className="s">Puso el grupo {monto(r.aporte)}</span>}
                 <span className={deben ? 'rojo' : 's'}>{deben ? `Deben ${monto(deben)}` : 'Al día'}</span>
               </Link>
             )
