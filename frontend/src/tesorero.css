@@ -74,7 +74,7 @@
   & .arriba > * { display: flex; flex-direction: column; gap: 12px; }
   & .arriba .grande { margin-bottom: 12px; font-size: clamp(30px, 2.6vw, 40px); color: var(--tit); }
   & .arriba .lk { margin-top: auto; }
-  & .arriba .burdeo .n { font-size: clamp(30px, 2.8vw, 44px); }
+  & .arriba .burdeo .n { font-size: clamp(30px, 2.4vw, 40px); }
   & .burdeo { background: var(--burdeo); color: #fff; }
   & .burdeo .n { margin-bottom: 14px; font-size: clamp(36px, 3.6vw, 50px); letter-spacing: -0.01em; }
   & .burdeo .li { border-color: var(--raya); }

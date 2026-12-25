@@ -215,7 +215,7 @@ function Resumen({ datos }: { datos: Planilla }) {
                   {r.unidad}
                 </span>
                 <span className="n">{monto(r.queda)}</span>
-                <span className="s">{r.gastado ? `${monto(r.gastado)} gastado` : 'Sin gastos'}</span>
+                <span className="s">{r.gastado ? `Ya se le devolvió ${monto(r.gastado)}` : 'Sin compras devueltas'}</span>
                 {!!r.aporte && <span className="s">Puso el grupo {monto(r.aporte)}</span>}
                 <span className={deben ? 'rojo' : 's'}>{deben ? `Deben ${monto(deben)}` : 'Al día'}</span>
               </Link>

@@ -83,7 +83,7 @@ function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void
         ))}
         {!visibles.length && <p>Todavía no hay gastos aquí.</p>}
       </section>
-      <p className="s nota">Los gastos de las unidades están en Rendiciones.{!!datos.grupo.aportes && ' Los aportes a unidades son lo que el grupo puso al aceptar sus solicitudes.'}</p>
+      <p className="s nota">Los gastos de las unidades están en Rendiciones.{!!datos.grupo.aportes && ' Lo que se dio a las unidades es lo que el grupo puso al aceptar sus solicitudes.'}</p>
     </>
   )
 }
