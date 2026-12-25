@@ -126,10 +126,10 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
-                d.abonado)
+                d.abonado, case when c.dirigentes is not null then c.id end)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u
+            left join d.usuario u left join d.cobro c
             where d.usuario.id = :usuarioId
             order by d.vence, d.id""")
     List<DeudaFila> deUsuario(Long usuarioId);
@@ -138,10 +138,10 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
-                d.abonado)
+                d.abonado, case when c.dirigentes is not null then c.id end)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u
+            left join d.usuario u left join d.cobro c
             where d.beneficiario.id = :beneficiarioId
             order by d.vence, d.id""")
     List<DeudaFila> deBeneficiario(Long beneficiarioId);
@@ -150,7 +150,7 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
-                d.abonado)
+                d.abonado, case when c.dirigentes is not null then c.id end)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
             left join d.usuario u left join d.cobro c
@@ -162,10 +162,10 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
                 d.id, d.tipo, d.motivo, d.mesRef, d.monto, d.estado, d.vence, p.fecha,
-                d.abonado)
+                d.abonado, case when c.dirigentes is not null then c.id end)
             from Deuda d left join d.pago p
             left join d.beneficiario b left join b.unidad bu
-            left join d.usuario u
+            left join d.usuario u left join d.cobro c
             where d.estado = 'PENDIENTE' and d.vence < :hoy and (:todo = true or bu.id = :unidadId)
               and b.id is not null
               and d.tipo <> com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO

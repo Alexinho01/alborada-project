@@ -190,7 +190,7 @@ public class CampamentoService {
         d.usuarios().forEach(id -> agregar(cobro, null, usuarioRepo.getReferenceById(id)));
 
         registrar(operadorId, rol, "CREAR_CAMPAMENTO",
-                "cobro " + cobro.getId() + ": " + d.nombre() + ", " + resumen(cobro, d));
+                idsDe(cobro) + ": " + d.nombre() + ", " + resumen(cobro, d));
         return ver(cobro.getId());
     }
 
@@ -256,7 +256,7 @@ public class CampamentoService {
                 .forEach(x -> agregar(cobro, null, usuarioRepo.getReferenceById(x)));
 
         registrar(operadorId, rol, "EDITAR_CAMPAMENTO",
-                "cobro " + id + ": " + antesDe + " -> " + d.nombre() + ", " + datos.vence() + ", "
+                idsDe(cobro) + ": " + antesDe + " -> " + d.nombre() + ", " + datos.vence() + ", "
                         + resumen(cobro, d));
         return ver(id);
     }
@@ -483,7 +483,12 @@ public class CampamentoService {
         return cobro.getMonto().stripTrailingZeros().toPlainString() + " por beneficiario, "
                 + cobro.getMontoApoderado().stripTrailingZeros().toPlainString() + " por apoderado, "
                 + d.beneficiarios().size() + " beneficiarios, " + d.usuarios().size() + " apoderados, "
-                + d.dirigentes() + " dirigentes"
+                + d.dirigentes() + " dirigentes";
+    }
+
+    // Antes de ": ", donde el registro cambia los ids por nombres
+    private String idsDe(Cobro cobro) {
+        return "cobro " + cobro.getId()
                 + (cobro.getEvento() == null ? "" : ", evento " + cobro.getEvento().getId());
     }
 

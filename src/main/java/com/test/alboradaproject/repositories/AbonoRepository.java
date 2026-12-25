@@ -22,8 +22,9 @@ public interface AbonoRepository extends JpaRepository<Abono, Long> {
     @Query("""
             select new com.test.alboradaproject.dto.DeudaFila(
                 p.id, b.id, b.nombre, bu.nombre, u.id, u.nombre,
-                d.id, d.tipo, concat('Abono ', d.motivo), d.mesRef, a.monto, d.estado, d.vence, p.fecha, 0bd)
-            from Abono a join a.deuda d join a.pago p
+                d.id, d.tipo, concat('Abono ', d.motivo), d.mesRef, a.monto, d.estado, d.vence, p.fecha, 0bd,
+                case when c.dirigentes is not null then c.id end)
+            from Abono a join a.deuda d join a.pago p left join d.cobro c
             left join d.beneficiario b left join b.unidad bu
             left join d.usuario u
             where p.id in :pagoIds

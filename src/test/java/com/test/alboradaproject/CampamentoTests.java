@@ -364,6 +364,39 @@ class CampamentoTests {
     }
 
     @Test
+    void laApoderadaRecibeElCampamentoDeSuHijoParaVerElDesglose() throws Exception {
+        long id = crear(COSTOS, ids(ana, beto), ids(mama));
+        enviar(tesorero, post("/api/cobros"),
+                "{\"motivo\": \"Polera\", \"monto\": 5000, \"vence\": \"2027-01-15\", \"todoElGrupo\": true}")
+                .andExpect(status().isCreated());
+        MockHttpSession sesion = entrar("mama");
+
+        for (String ruta : List.of("/api/beneficiarios/" + ana + "/deudas", "/api/mis-deudas")) {
+            String deudas = leer(sesion, ruta);
+            assertThat(numeros(deudas, "$[?(@.motivo == 'Verano')].campamentoId")).as(ruta)
+                    .containsExactly((int) id);
+            assertThat(JsonPath.<List<Object>>read(deudas, "$[?(@.motivo != 'Verano')].campamentoId"))
+                    .as(ruta).allMatch(java.util.Objects::isNull);
+        }
+        mvc.perform(get("/api/beneficiarios/" + beto + "/deudas").session(sesion))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void elRegistroMuestraElNombreDelEventoYNoTocaLoEscrito() throws Exception {
+        long verano = evento("Codegua", "\"2027-01-05\"", "null");
+        String escrito = "Salida evento " + verano;
+        long id = id(pedirConEvento(post("/api/campamentos"), escrito, ids(ana), verano));
+        assertThat(registro("CREAR_CAMPAMENTO").getFirst())
+                .startsWith("cobro " + id + ", evento " + verano + ": " + escrito);
+        usuario("jefatura", null, "ROLE_ADMIN");
+
+        String cambios = leer(entrar("jefatura"), "/api/registro-cambios?tipo=DINERO");
+
+        assertThat(cambios).contains("evento Codegua: " + escrito);
+    }
+
+    @Test
     void noSeAceptanMontosQueDesbordenNiPersonasQueNoVan() throws Exception {
         for (String costo : List.of(
                 "\"valor\": 99999999, \"cantidad\": 100000, \"pagan\": \"TODOS\"",
