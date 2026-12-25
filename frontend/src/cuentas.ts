@@ -12,9 +12,13 @@ export interface Cuenta {
   estado: 'ACTIVA' | 'SIN_CONTRASENA' | 'DESACTIVADA'
 }
 
+// Sin correo en la cuenta, o sin servidor de correo, llega null
+export type EnvioCorreo = 'ENVIADO' | 'FALLO' | null
+
 export interface Enlace {
   enlace: string
   whatsapp: string | null
+  correo?: EnvioCorreo
 }
 
 export const estados: Record<Cuenta['estado'], { texto: string; clase: string }> = {

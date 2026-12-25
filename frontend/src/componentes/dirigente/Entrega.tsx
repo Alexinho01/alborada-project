@@ -2,7 +2,7 @@ import type { Apoderado } from './apoderado'
 import EnlaceContrasena from '../EnlaceContrasena'
 
 // Cómo entra el apoderado: el enlace si la cuenta es nueva, o el aviso de que ya tenía
-export default function Entrega({ apoderado: { nombre, cuentaNueva, enlace, whatsapp, aviso } }: { apoderado: Apoderado }) {
+export default function Entrega({ apoderado: { nombre, cuentaNueva, enlace, whatsapp, correo, aviso } }: { apoderado: Apoderado }) {
   if (!cuentaNueva || !enlace) {
     return (
       <p>
@@ -10,5 +10,5 @@ export default function Entrega({ apoderado: { nombre, cuentaNueva, enlace, what
       </p>
     )
   }
-  return <EnlaceContrasena nombre={nombre} enlace={enlace} whatsapp={whatsapp ?? null} />
+  return <EnlaceContrasena nombre={nombre} enlace={enlace} whatsapp={whatsapp ?? null} correo={correo} />
 }

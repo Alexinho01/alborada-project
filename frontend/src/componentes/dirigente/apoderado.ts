@@ -1,3 +1,5 @@
+import type { EnvioCorreo } from '../../cuentas'
+
 // Los datos del apoderado, al inscribir o al agregar el segundo
 export interface DatosApoderado {
   nombre: string
@@ -14,6 +16,7 @@ export interface Apoderado {
   // Solo para cuentas nuevas. No se guarda en ninguna parte
   enlace: string | null
   whatsapp: string | null
+  correo?: EnvioCorreo
   aviso: string | null
 }
 
