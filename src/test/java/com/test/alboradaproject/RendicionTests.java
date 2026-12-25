@@ -278,6 +278,41 @@ class RendicionTests {
     }
 
     @Test
+    void lasPendientesSonLosMesesSinTransferirDelMasAntiguoAlMasNuevo() throws Exception {
+        long vieja = id(comprar(lobatos, "Pinturas", 700, "2026-12-03", JPG));
+        revisar(vieja, false, "No corresponde");
+        comprar(scouts, "Cuerdas", 4000, "2026-12-05", JPG);
+        reloj.fijar("2027-01-02");
+        comprar(scouts, "Carpas", 2000, "2027-01-02", JPG);
+        long dulces = id(comprar(scouts, "Dulces", 500, "2027-01-02", JPG));
+        revisar(dulces, false, "No");
+
+        String lista = leer(tesorero, "/api/rendiciones/pendientes");
+        assertThat(JsonPath.<List<String>>read(lista, "$[*].mes")).containsExactly("2026-12", "2026-12", "2027-01");
+        assertThat(JsonPath.<List<String>>read(lista, "$[*].unidad")).containsExactly("Lobatos", "Scouts", "Scouts");
+        assertThat(JsonPath.<List<Integer>>read(lista, "$[*].compras")).containsExactly(1, 1, 2);
+        // Lo rechazado no suma, pero el mes queda pendiente hasta cerrarlo
+        assertThat(JsonPath.<List<Integer>>read(lista, "$[*].total")).containsExactly(0, 4000, 2000);
+        assertThat(JsonPath.<List<Integer>>read(lista, "$[*].porRevisar")).containsExactly(0, 1, 1);
+        assertThat(JsonPath.<String>read(lista, "$[0].plazo")).isEqualTo("2027-01-07");
+        assertThat(JsonPath.<String>read(lista, "$[0].seTransfiereDesde")).isEqualTo("2027-01-08");
+
+        reloj.fijar("2027-01-08");
+        enviar(tesorero, post("/api/rendiciones/" + unidad("Lobatos") + "/2026-12/transferencia"), "")
+                .andExpect(status().isCreated());
+        assertThat(JsonPath.<List<String>>read(leer(entrar("jefatura"), "/api/rendiciones/pendientes"), "$[*].mes"))
+                .containsExactly("2026-12", "2027-01");
+
+        for (MockHttpSession no : new MockHttpSession[]{scouts, asistente, lobatos,
+                entrar(usuario("apoderada", null, "ROLE_APODERADO")),
+                entrar(usuario("presidenta", null, "ROLE_COMITE")),
+                entrar(usuario("grupo", null, "ROLE_RESPONSABLE_GRUPO"))}) {
+            mvc.perform(get("/api/rendiciones/pendientes").session(no)).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/rendiciones/pendientes")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void losGastosNoPasanLoQueQuedaYSeAnulan() throws Exception {
         for (String malo : new String[]{gasto("UNIDAD", "100", null), gasto("COBRO", "100", null),
                 gasto("GRUPO", "100", 1L), gasto(null, "100", null)}) {

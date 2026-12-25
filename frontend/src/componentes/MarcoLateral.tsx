@@ -8,17 +8,18 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import insignia from '../tema/insignia.png'
 import { nombreRol, type Sesion } from '../tipos'
-import { esDirigente, veAtrasados } from '../dirigentes'
+import { esDirigente, veAtrasados, deUnidad } from '../dirigentes'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta, Lineas, Persona } from './Iconos'
+import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta, Lineas, Persona, Bolsa, Cartera } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
 const inicio = { ruta: '/', nombre: 'Inicio', icono: Casa }
 const avisos = { ruta: '/noticias', nombre: 'Avisos', icono: Diario }
 const beneficiarios = { ruta: '/beneficiarios', nombre: 'Beneficiarios', corto: 'Personas', icono: Grupo }
+const rendiciones = { ruta: '/rendiciones', nombre: 'Rendiciones', icono: Bolsa }
 const credencial = { ruta: '/mi-credencial', nombre: 'Mi credencial', icono: Credencial }
 
 interface Enlace {
@@ -35,6 +36,7 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
   }
   if (esDirigente(rol)) {
     const paginas = [inicio, avisos, beneficiarios, { ruta: '/asistencia', nombre: 'Asistencia', icono: Asistencia }, { ruta: '/planificacion', nombre: 'Planificación', icono: Calendario }]
+    if (deUnidad(rol)) paginas.push(rendiciones)
     if (veAtrasados(rol)) paginas.push({ ruta: '/atrasados', nombre: 'Atrasados', icono: Reloj })
     return { paginas, abajo: ['/', '/beneficiarios', '/asistencia', '/planificacion'] }
   }
@@ -45,6 +47,8 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
     { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
     { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },
     { ruta: '/beneficios', nombre: 'Beneficios', icono: Entrada },
+    rendiciones,
+    { ruta: '/gastos', nombre: 'Gastos', icono: Cartera },
     { ruta: '/valores', nombre: 'Valores', icono: Ajustes },
     { ruta: '/calendario', nombre: 'Calendario', icono: Calendario },
   ]

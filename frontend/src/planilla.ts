@@ -46,6 +46,14 @@ export interface Planilla {
   cobros: { id: number; motivo: string; unidad: string | null; beneficio: boolean }[]
   personas: Persona[]
   reparto: Reparto[]
+  // Lo que queda, descontadas las rendiciones transferidas y los gastos
+  dinero: { grupo: Caja; formacion: Caja; unidades: (Caja & { unidadId: number; unidad: string })[] }
+}
+
+export interface Caja {
+  recaudado: number
+  gastado: number
+  queda: number
 }
 
 export interface Cobro {

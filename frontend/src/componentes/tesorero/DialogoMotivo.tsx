@@ -11,16 +11,17 @@ interface Props {
   accion: string
   enviar: (motivo: string) => Promise<unknown>
   cerrar: () => void
+  maximo?: number
 }
 
 // Confirmar una acción delicada escribiendo el motivo
-export default function DialogoMotivo({ titulo, texto, accion, enviar, cerrar }: Props) {
+export default function DialogoMotivo({ titulo, texto, accion, enviar, cerrar, maximo = 500 }: Props) {
   const [motivo, setMotivo] = useState('')
   const [revisado, setRevisado] = useState(false)
   const [error, setError] = useState('')
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
-  const problema = !motivo.trim() ? 'Escribe el motivo.' : motivo.trim().length > 500 ? 'El motivo puede tener hasta 500 letras.' : ''
+  const problema = !motivo.trim() ? 'Escribe el motivo.' : motivo.trim().length > maximo ? `El motivo puede tener hasta ${maximo} letras.` : ''
 
   async function confirmar(evento: React.FormEvent) {
     evento.preventDefault()

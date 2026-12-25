@@ -22,6 +22,8 @@ import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 // Las compras de las unidades y su devolución. Todo cambio bloquea primero la unidad
 @Service
@@ -61,20 +63,32 @@ public class RendicionService {
     public RendicionResponse miUnidad(String mes, Long operadorId, String rol) {
         Unidad unidad = unidad(alcance.propia(operadorId));
         boolean responsable = rol.equals("ROLE_RESPONSABLE_UNIDAD");
-        return rendicion(unidad, mes(mes), responsable, responsable);
+        return rendicion(unidad, mes(mes), responsable ? dineroService.deUnidad(unidad.getId()) : null, responsable);
     }
 
     @Transactional(readOnly = true)
     public List<RendicionResponse> todas(String mes) {
         YearMonth pedido = mes(mes);
+        Map<Long, DineroResponse.Unidad> dinero = dineroService.calcular().unidades().stream()
+                .collect(Collectors.toMap(DineroResponse.Unidad::unidadId, u -> u));
         return unidadRepo.findAll(Sort.by("id")).stream()
-                .map(unidad -> rendicion(unidad, pedido, true, false))
+                .map(unidad -> rendicion(unidad, pedido, dinero.get(unidad.getId()), false))
                 .toList();
+    }
+
+    // Los meses con compras sin transferir, del más antiguo al más nuevo
+    @Transactional(readOnly = true)
+    public List<PendienteResponse> pendientes() {
+        return gastoRepo.pendientes().stream().map(f -> {
+            YearMonth mes = YearMonth.of(f.anio(), f.mes());
+            return new PendienteResponse(f.unidadId(), f.unidad(), mes.toString(), plazo(mes), f.compras(),
+                    f.total(), f.porRevisar(), plazo(mes).plusDays(1));
+        }).toList();
     }
 
     @Transactional(readOnly = true)
     public RendicionResponse detalle(Long unidadId, String mes) {
-        return rendicion(unidad(unidadId), mes(mes), true, false);
+        return rendicion(unidad(unidadId), mes(mes), dineroService.deUnidad(unidadId), false);
     }
 
     @Transactional
@@ -197,9 +211,10 @@ public class RendicionService {
         return respuesta(transferencia);
     }
 
-    private RendicionResponse rendicion(Unidad unidad, YearMonth mes, boolean conMontos, boolean conDirigentes) {
+    // Sin dinero, los montos de la unidad van vacíos
+    private RendicionResponse rendicion(Unidad unidad, YearMonth mes, DineroResponse.Unidad dinero,
+                                        boolean conDirigentes) {
         List<CompraFila> compras = gastoRepo.compras(unidad.getId(), mes.atDay(1), mes.atEndOfMonth());
-        DineroResponse.Unidad dinero = conMontos ? dineroService.deUnidad(unidad.getId()) : null;
         List<OpcionResponse> dirigentes = usuarioRepo.dirigentesDe(unidad.getId());
         Usuario tesorero = unidad.getTesorero();
         return new RendicionResponse(unidad.getId(), unidad.getNombre(), mes.toString(), plazo(mes), abierto(mes),

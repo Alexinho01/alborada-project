@@ -39,6 +39,13 @@ const CrearCuenta = lazy(() => import('./pantallas/admin/CrearCuenta'))
 const Cuenta = lazy(() => import('./pantallas/admin/Cuenta'))
 const Registro = lazy(() => import('./pantallas/admin/Registro'))
 
+const MisRendiciones = lazy(() => import('./pantallas/rendiciones/MiUnidad'))
+const AgregarCompra = lazy(() => import('./pantallas/rendiciones/AgregarCompra'))
+const Rendiciones = lazy(() => import('./pantallas/rendiciones/Todas'))
+const Revision = lazy(() => import('./pantallas/rendiciones/Revision'))
+const Gastos = lazy(() => import('./pantallas/rendiciones/Gastos'))
+const NuevoGasto = lazy(() => import('./pantallas/rendiciones/NuevoGasto'))
+
 const Calendario = lazy(() => import('./pantallas/Calendario'))
 const InicioDirigente = lazy(() => import('./pantallas/dirigente/Inicio'))
 const Lista = lazy(() => import('./pantallas/dirigente/Beneficiarios'))
@@ -131,6 +138,8 @@ export default function App() {
   const comite = sesion?.rol === 'ROLE_COMITE'
   const dirigente = esDirigente(sesion?.rol)
   const soloDirigente = (pantalla: React.ReactNode) => (dirigente ? pantalla : <Navigate to="/" replace />)
+  const unidad = !!sesion && deUnidad(sesion.rol)
+  const soloUnidad = (pantalla: React.ReactNode) => (unidad ? pantalla : <Navigate to="/" replace />)
   // El comité solo tiene el calendario y su credencial
   const menosComite = (pantalla: React.ReactNode) => (comite ? <Navigate to="/" replace /> : pantalla)
 
@@ -173,6 +182,11 @@ export default function App() {
         <Route path="/beneficios/:id" element={soloTesorero(<AnotarVentas />)} />
         <Route path="/beneficios/:id/corregir" element={soloTesorero(<EditarBeneficio />)} />
         <Route path="/beneficios/saldos/cargar" element={soloTesorero(<CargarSaldo />)} />
+        <Route path="/rendiciones" element={unidad ? <MisRendiciones /> : soloTesorero(<Rendiciones />)} />
+        <Route path="/rendiciones/agregar" element={soloUnidad(<AgregarCompra />)} />
+        <Route path="/rendiciones/:unidadId/:mes" element={soloTesorero(<Revision />)} />
+        <Route path="/gastos" element={soloTesorero(<Gastos />)} />
+        <Route path="/gastos/nuevo" element={soloTesorero(<NuevoGasto />)} />
         <Route path="/valores" element={soloTesorero(<Valores />)} />
         <Route path="/cuentas" element={soloAdmin(<Cuentas />)} />
         <Route path="/cuentas/nueva" element={soloAdmin(<CrearCuenta />)} />

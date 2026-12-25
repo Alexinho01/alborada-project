@@ -5,6 +5,7 @@ import com.test.alboradaproject.domain.entities.Gasto.Estado;
 import com.test.alboradaproject.domain.entities.Gasto.SaleDe;
 import com.test.alboradaproject.dto.CompraFila;
 import com.test.alboradaproject.dto.GastoFila;
+import com.test.alboradaproject.dto.PendienteFila;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,23 @@ public interface GastoRepository extends JpaRepository<Gasto, Long> {
               and g.unidad.id = :unidadId and g.fecha >= :desde and g.fecha <= :hasta
             order by g.fecha, g.id""")
     List<CompraFila> compras(Long unidadId, LocalDate desde, LocalDate hasta);
+
+    // Por unidad y mes, lo que todavía no se transfiere. Las rechazadas no tienen transferencia aunque
+    // su mes esté cerrado: por eso se busca la del mes
+    @Query("""
+            select new com.test.alboradaproject.dto.PendienteFila(un.id, un.nombre,
+                year(g.fecha), month(g.fecha), count(g),
+                sum(case when g.estado <> com.test.alboradaproject.domain.entities.Gasto.Estado.RECHAZADO
+                    then g.monto else 0L end),
+                sum(case when g.estado = com.test.alboradaproject.domain.entities.Gasto.Estado.POR_REVISAR
+                    then 1L else 0L end))
+            from Gasto g join g.unidad un
+            where g.saleDe = com.test.alboradaproject.domain.entities.Gasto.SaleDe.UNIDAD
+              and not exists (select 1 from Transferencia t
+                              where t.unidad = un and t.mes = function('to_char', g.fecha, 'YYYY-MM'))
+            group by un.id, un.nombre, year(g.fecha), month(g.fecha)
+            order by year(g.fecha), month(g.fecha), un.id""")
+    List<PendienteFila> pendientes();
 
     // Las del grupo y de formación
     @Query("""

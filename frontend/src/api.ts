@@ -15,13 +15,16 @@ export function cuandoVenzaLaSesion(accion: () => void) {
 function mensajeGeneral(status: number) {
   if (status === 401) return 'Tu sesión terminó. Vuelve a entrar.'
   if (status === 403) return 'No tienes permiso para hacer esto. Recarga la página y, si sigue igual, avisa al administrador.'
+  if (status === 413) return 'La boleta pesa demasiado. El máximo es 5 MB.'
   if (status >= 500) return 'El sistema no está respondiendo. Espera un momento y vuelve a intentar.'
   return 'No pudimos completar lo que pediste. Recarga la página y vuelve a intentar.'
 }
 
-export async function api<T = void>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+async function pedir(metodo: string, ruta: string, cuerpo?: unknown) {
   const headers: Record<string, string> = {}
-  if (cuerpo !== undefined) headers['Content-Type'] = 'application/json'
+  // Con archivos, el navegador pone su propio Content-Type
+  const conArchivos = cuerpo instanceof FormData
+  if (cuerpo !== undefined && !conArchivos) headers['Content-Type'] = 'application/json'
   if (metodo !== 'GET') {
     const token = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]+)/)?.[1]
     if (token) headers['X-XSRF-TOKEN'] = decodeURIComponent(token)
@@ -29,7 +32,7 @@ export async function api<T = void>(metodo: string, ruta: string, cuerpo?: unkno
 
   let respuesta: Response
   try {
-    respuesta = await fetch(ruta, { method: metodo, headers, body: cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
+    respuesta = await fetch(ruta, { method: metodo, headers, body: conArchivos ? cuerpo : cuerpo === undefined ? undefined : JSON.stringify(cuerpo) })
   } catch {
     throw new ErrorApi(0, 'No pudimos conectarnos. Revisa tu internet y vuelve a intentar.')
   }
@@ -43,6 +46,12 @@ export async function api<T = void>(metodo: string, ruta: string, cuerpo?: unkno
     throw new ErrorApi(respuesta.status, detalle ?? mensajeGeneral(respuesta.status))
   }
 
-  const texto = await respuesta.text()
+  return respuesta
+}
+
+export const pedirArchivo = async (ruta: string) => (await pedir('GET', ruta)).blob()
+
+export async function api<T = void>(metodo: string, ruta: string, cuerpo?: unknown): Promise<T> {
+  const texto = await (await pedir(metodo, ruta, cuerpo)).text()
   return (texto ? JSON.parse(texto) : undefined) as T
 }

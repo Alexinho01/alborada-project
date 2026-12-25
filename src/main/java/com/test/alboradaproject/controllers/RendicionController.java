@@ -55,6 +55,11 @@ public class RendicionController {
         return rendicionService.todas(mes);
     }
 
+    @GetMapping("/rendiciones/pendientes")
+    public List<PendienteResponse> pendientes() {
+        return rendicionService.pendientes();
+    }
+
     @GetMapping("/rendiciones/{unidadId}/{mes}")
     public RendicionResponse detalle(@PathVariable Long unidadId, @PathVariable String mes) {
         return rendicionService.detalle(unidadId, mes);

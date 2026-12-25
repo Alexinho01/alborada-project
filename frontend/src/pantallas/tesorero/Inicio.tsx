@@ -3,12 +3,13 @@ import { Button } from '@astryxdesign/core/Button'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
+import { BarraPendientes } from '../../componentes/rendiciones/Pendientes'
 import Dia from '../../componentes/tesorero/Dia'
 import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, mesCorto, mesSolo, monto } from '../../formato'
 import type { Saldo } from '../../beneficios'
 import { pedirBeneficios, pedirCobros } from '../../pedirCobros'
-import { deudasDe, pagado, porPagar, sumar, sumarReparto, type PagoHecho, type Planilla } from '../../planilla'
+import { deudasDe, pagado, porPagar, sumar, sumarReparto, type Caja, type PagoHecho, type Planilla } from '../../planilla'
 import { queSePago } from '../../resumen'
 import { useCarga } from '../../useCarga'
 
@@ -106,49 +107,24 @@ function Ultimos() {
   )
 }
 
-function DineroDelGrupo({ cuotas, anio }: { cuotas: number; anio: number }) {
-  const { datos, error, reintentar } = useCarga(pedirBeneficios)
-  // Lo obligatorio de los beneficios no se reparte en tercios
-  const obligatorio = sumar(datos?.filter((b) => !b.anulado && b.vence.startsWith(String(anio))).map((b) => b.alGrupo) ?? [])
-
+function Parte({ titulo, caja, origen }: { titulo: string; caja: Caja; origen: string }) {
   return (
-    <Seccion titulo="Dinero del grupo">
+    <Seccion titulo={titulo}>
       <div className="caja">
-        {error ? (
-          <Fallo mensaje={error} reintentar={reintentar} />
-        ) : !datos ? (
-          <Cargando />
-        ) : (
-          <>
-            <p className="n grande">{monto(cuotas + obligatorio)}</p>
-            <div className="li">
-              <span>Un tercio de las cuotas (*)</span>
-              <b>{monto(cuotas)}</b>
-            </div>
-            <div className="li">
-              <span>Lo obligatorio de los beneficios</span>
-              <b>{monto(obligatorio)}</b>
-            </div>
-          </>
-        )}
-      </div>
-    </Seccion>
-  )
-}
-
-function Formacion({ total }: { total: number }) {
-  return (
-    <Seccion titulo="Dinero para formación">
-      <div className="caja">
-        <p className="n grande">{monto(total)}</p>
+        <p className="n grande">{monto(caja.queda)}</p>
         <div className="li">
-          <span>Un tercio de las cuotas (*)</span>
-          <b>{monto(total)}</b>
+          <span>
+            Recaudado<span className="s">{origen}</span>
+          </span>
+          <b>{monto(caja.recaudado)}</b>
         </div>
         <div className="li">
-          <span>Gastos</span>
-          <span className="s">Todavía no se anotan</span>
+          <span>Gastado</span>
+          <b>{monto(caja.gastado)}</b>
         </div>
+        <Link className="lk" to="/gastos">
+          Ver gastos
+        </Link>
       </div>
     </Seccion>
   )
@@ -210,8 +186,8 @@ function Resumen({ datos }: { datos: Planilla }) {
           </div>
         </div>
       </Seccion>
-      <DineroDelGrupo cuotas={total.grupo} anio={datos.anio} />
-      <Formacion total={total.formacion} />
+      <Parte titulo="Dinero del grupo" caja={datos.dinero.grupo} origen="Un tercio de las cuotas (*) y lo obligatorio de los beneficios" />
+      <Parte titulo="Dinero para formación" caja={datos.dinero.formacion} origen="Un tercio de las cuotas (*)" />
       <SaldoGuardado />
       </div>
       <Seccion
@@ -219,12 +195,12 @@ function Resumen({ datos }: { datos: Planilla }) {
         clase="dos"
         al={
           <span>
-            <b>{monto(total.parteUnidad)}</b> <span className="s">en total</span>
+            <b>{monto(sumar(datos.dinero.unidades.map((u) => u.queda)))}</b> <span className="s">en total</span>
           </span>
         }
       >
         <div className="caja seis">
-          {datos.reparto.map((r) => {
+          {datos.dinero.unidades.map((r) => {
             const deben = sumar(datos.personas.filter((p) => p.tipo === 'BENEFICIARIO' && p.unidad === r.unidad).map((p) => p.atrasado))
             return (
               <Link key={r.unidad} to={`/beneficiarios?unidad=${encodeURIComponent(r.unidad)}`}>
@@ -232,7 +208,8 @@ function Resumen({ datos }: { datos: Planilla }) {
                   <LogoUnidad unidad={r.unidad} />
                   {r.unidad}
                 </span>
-                <span className="n">{monto(r.parteUnidad)}</span>
+                <span className="n">{monto(r.queda)}</span>
+                <span className="s">{r.gastado ? `${monto(r.gastado)} gastado` : 'Sin gastos'}</span>
                 <span className={deben ? 'rojo' : 's'}>{deben ? `Deben ${monto(deben)}` : 'Al día'}</span>
               </Link>
             )
@@ -332,9 +309,10 @@ export default function Inicio({ nombre, accion, antes }: Props) {
       <Tope titulo={`Hola, ${nombre.split(' ')[0]}`} pestana="Inicio" detalle={texto[0].toUpperCase() + texto.slice(1)}>
         {accion ?? <Button variant="primary" label="Registrar pago" href="/pagos/registrar" />}
       </Tope>
+      <BarraPendientes />
       {antes}
       {error ? <Fallo mensaje={error} reintentar={reintentar} /> : !datos ? <Cargando /> : <Resumen datos={datos} />}
-      <p className="s nota">(*) Un tercio para cada parte, como en 2025. El Consejo define los porcentajes. Los montos son lo recibido, sin descontar gastos.</p>
+      <p className="s nota">(*) Un tercio para cada parte, como en 2025. El Consejo define los porcentajes. A cada unidad ya se le descontaron sus rendiciones transferidas, y al grupo y a formación, sus gastos.</p>
     </>
   )
 }

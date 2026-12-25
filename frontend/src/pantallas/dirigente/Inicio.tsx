@@ -9,6 +9,7 @@ import Tope from '../../componentes/Tope'
 import { conPatrullas, cuantos, deUnidad, ultimoSabado, veAtrasados, type Atrasado, type Asistencia, type Lista, type Persona } from '../../dirigentes'
 import type { Evento } from '../../eventos'
 import { fecha, fechaBreve, hoyEnChile, monto } from '../../formato'
+import type { Rendicion } from '../../rendiciones'
 import insignia from '../../tema/insignia.png'
 import { logoDeUnidad, unidades } from '../../tema/unidades'
 import type { Noticia as Aviso, Sesion } from '../../tipos'
@@ -161,6 +162,27 @@ function DeAtrasados({ clase }: { clase?: string }) {
   )
 }
 
+function DineroUnidad() {
+  const carga = useCarga<Rendicion>('/api/rendiciones/unidad')
+  return (
+    <Seccion titulo="Dinero de la unidad" enlace={{ a: '/rendiciones', texto: 'Rendiciones' }} carga={carga}>
+      {(d) => (
+        <>
+          <p className="n sg">{monto(d.queda ?? 0)}</p>
+          <div className="li">
+            <span>Un tercio de las cuotas (*)</span>
+            <b>{monto(d.recaudado ?? 0)}</b>
+          </div>
+          <div className="li">
+            <span>Gastado</span>
+            <b>{monto(d.gastado ?? 0)}</b>
+          </div>
+        </>
+      )}
+    </Seccion>
+  )
+}
+
 function Unidades({ personas }: { personas: Persona[] }) {
   return (
     <div className="seis">
@@ -188,6 +210,8 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
   const [hoy] = useState(hoyEnChile)
   const propia = deUnidad(sesion.rol) ? sesion.unidad : null
   const grupo = !deUnidad(sesion.rol)
+  // El dinero de la unidad no le llega al Asistente
+  const responsable = sesion.rol === 'ROLE_RESPONSABLE_UNIDAD'
   const lista = useCarga<Lista>('/api/lista')
   const eventos = useCarga<Evento[]>('/api/eventos')
   const avisos = useCarga<Aviso[]>('/api/noticias')
@@ -228,6 +252,7 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
         ) : (
           <DeLaUnidad hoy={hoy} />
         )}
+        {responsable && <DineroUnidad />}
         {veAtrasados(sesion.rol) && <DeAtrasados clase={grupo ? undefined : 'dos'} />}
         <section className={grupo || !veAtrasados(sesion.rol) ? 'dos' : 'tres'}>
           <div className="cab">
@@ -259,6 +284,7 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
           )}
         </section>
       </div>
+      {responsable && <p className="s nota">(*) Como en 2025. El Consejo define los porcentajes.</p>}
     </>
   )
 }
