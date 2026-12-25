@@ -178,7 +178,7 @@ export default function App() {
         <Route path="/beneficiarios/:id/corregir" element={sesion && (dirigente || admin) ? <CorregirDatos sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/:id/cambios" element={sesion && conCambios ? <CambiosDeUno sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/cambios" element={sesion && conCambios ? <PorResponder sesion={sesion} /> : <Navigate to="/" replace />} />
-        <Route path="/beneficiarios/inscribir" element={soloDirigente(sesion && <Inscribir sesion={sesion} />)} />
+        <Route path="/beneficiarios/inscribir" element={sesion && (dirigente || admin) ? <Inscribir sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/:id/apoderado" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <SegundoApoderado /> : <Navigate to="/beneficiarios" replace />)} />
         <Route path="/atrasados" element={sesion && veAtrasados(sesion.rol) ? <Atrasados sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/asistencia" element={soloDirigente(sesion && <Asistencia sesion={sesion} />)} />

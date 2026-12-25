@@ -23,8 +23,8 @@ export default function Contactos({ personas }: { personas: Persona[] }) {
                 <b>{p.nombre}</b>
               </Link>
             </td>
-            <td data-l="RUT">{p.rut ? rutConPuntos(p.rut) : 'Sin RUT'}</td>
-            <td data-l="Nacimiento">{p.fechaNacimiento?.split('-').reverse().join('-') ?? 'Sin fecha'}</td>
+            <td data-l="RUT">{p.rut ? rutConPuntos(p.rut) : 'Faltan datos'}</td>
+            <td data-l="Nacimiento">{p.fechaNacimiento?.split('-').reverse().join('-') ?? 'Faltan datos'}</td>
             <td data-l="Dirección">{p.direccion ?? 'Sin dirección'}</td>
             <td data-l="Contacto">{p.contacto?.nombre ?? 'Sin contacto'}</td>
             <td data-l="Número">

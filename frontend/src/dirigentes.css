@@ -65,8 +65,12 @@
   & .falta .rojo { flex: none; }
 
   /* Inscribir */
-  & .pasos { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 0 0 14px; padding: 0; list-style: none; color: var(--color-text-secondary); }
-  & .pasos [aria-current] { border-bottom: 3px solid var(--naranjo); color: var(--tit); font-weight: 700; }
+  & .inscribir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+  & .inscribir > form { display: grid; gap: 18px; max-width: 760px; }
+  & .inscribir aside { display: grid; gap: 14px; overflow-wrap: anywhere; }
+  & .medio-envio { display: grid; gap: 8px; justify-content: start; }
+  & .carta { display: grid; gap: 12px; max-width: 460px; padding: 18px 20px; border-radius: 12px; background: var(--suave); overflow-wrap: anywhere; }
+  & .carta .url { color: var(--tit); font-weight: 700; }
   & .caja.angosta.forma { justify-items: stretch; }
   & .caja.angosta > .estirado { justify-self: stretch; }
 
@@ -80,7 +84,13 @@
   & .patrulla-fila { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; border-top: 1px solid var(--color-border); }
   & .patrulla-fila > :first-child { flex: 1 1 160px; }
 
+  @media (min-width: 1024px) {
+    & .inscribir { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
+    & .inscribir aside { padding-top: 22px; }
+  }
   @media (max-width: 700px) {
+    & .inscribir aside { display: none; }
+    & .medio-envio { justify-content: stretch; }
     & .filtros > .acc, & .filtros > .acc > * { width: auto; }
     & .filtros > .acc, & .buscar { width: 100%; }
     & .tabla.tk:not(.simple) tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }

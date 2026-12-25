@@ -46,8 +46,8 @@ function Contenido({ persona: p, sesion, recargar, estadoAviso }: Props) {
     recargar()
   }
   const datos: [string, React.ReactNode][] = [
-    ['RUT', p.rut ? rutConPuntos(p.rut) : 'Sin RUT'],
-    ['Nacimiento', p.fechaNacimiento ? `${fecha(p.fechaNacimiento)}, ${p.edad} años` : 'Sin fecha'],
+    ['RUT', p.rut ? rutConPuntos(p.rut) : 'Faltan datos'],
+    ['Nacimiento', p.fechaNacimiento ? `${fecha(p.fechaNacimiento)}, ${p.edad} años` : 'Faltan datos'],
     ['Dirección', p.direccion ?? 'Sin dirección'],
     ...(p.patrulla ? [['Patrulla', <Patrulla key="p" patrulla={p.patrulla} />] as [string, React.ReactNode]] : []),
     [

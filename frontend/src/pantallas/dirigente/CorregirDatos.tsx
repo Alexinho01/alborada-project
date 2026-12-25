@@ -25,6 +25,7 @@ function Forma({ persona, sesion }: { persona: Persona; sesion: Sesion }) {
     direccion: persona.direccion ?? '',
   }))
   const [datos, setDatos] = useState(inicial)
+  const tenia = { rut: !!persona.rut, nacimiento: !!persona.fechaNacimiento }
   const [revisado, setRevisado] = useState(false)
   const [errorRut, setErrorRut] = useState('')
   const [fallo, setFallo] = useState('')
@@ -35,7 +36,7 @@ function Forma({ persona, sesion }: { persona: Persona; sesion: Sesion }) {
     e.preventDefault()
     setRevisado(true)
     setFallo('')
-    if (Object.values(problemasBeneficiario(datos, hoy)).some(Boolean) || enCurso.current) return
+    if (Object.values(problemasBeneficiario(datos, hoy, tenia)).some(Boolean) || enCurso.current) return
     enCurso.current = true
     setEnviando(true)
     try {
@@ -62,6 +63,7 @@ function Forma({ persona, sesion }: { persona: Persona; sesion: Sesion }) {
           }}
           revisado={revisado}
           hoy={hoy}
+          tenia={tenia}
           errorRut={errorRut}
         />
         <p className="s ancho">

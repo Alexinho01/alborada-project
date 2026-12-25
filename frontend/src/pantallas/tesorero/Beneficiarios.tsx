@@ -158,6 +158,8 @@ export default function Beneficiarios({ fichas }: { fichas: boolean }) {
               }
             />
           )}
+          {/* El administrador también inscribe */}
+          {fichas && <Button variant="secondary" label="Inscribir" href="/beneficiarios/inscribir" />}
           <Button variant="primary" label="Registrar pago" href="/pagos/registrar" />
         </div>
       </Tope>
