@@ -12,7 +12,7 @@ import { fecha, fechaBreve, hoyEnChile, monto } from '../../formato'
 import type { Rendicion } from '../../rendiciones'
 import insignia from '../../tema/insignia.png'
 import { logoDeUnidad, unidades } from '../../tema/unidades'
-import type { Noticia as Aviso, Sesion } from '../../tipos'
+import { nombreRol, type Noticia as Aviso, type Sesion } from '../../tipos'
 import { useCarga } from '../../useCarga'
 import '../../calendario.css'
 import '../../dirigentes.css'
@@ -180,11 +180,41 @@ function DineroUnidad() {
             </div>
           )}
           <div className="li">
-            <span>Gastado</span>
+            <span>Ya se devolvió por compras</span>
             <b>{monto(d.gastado ?? 0)}</b>
           </div>
         </>
       )}
+    </Seccion>
+  )
+}
+
+interface Dirigente {
+  nombre: string
+  roles: string[]
+  tesorero: boolean
+}
+
+function DeDirigentes({ clase }: { clase?: string }) {
+  const carga = useCarga<Dirigente[]>('/api/unidad/dirigentes')
+  return (
+    <Seccion titulo="Dirigentes de la unidad" clase={clase} carga={carga}>
+      {(datos) =>
+        !datos.length ? (
+          <p>Todavía no hay dirigentes anotados.</p>
+        ) : (
+          datos.map((d, i) => (
+            <div key={i} className="li">
+              <span>
+                <b>{d.nombre}</b>
+                <span className="s">{d.roles.map((r) => nombreRol[r] ?? r).join(' y ')}</span>
+              </span>
+              {/* Siempre hay dos hijos: la lista alinea a la derecha el último */}
+              <span className={d.tesorero ? 'et' : undefined}>{d.tesorero && 'Tesorero de unidad'}</span>
+            </div>
+          ))
+        )
+      }
     </Seccion>
   )
 }
@@ -260,6 +290,7 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
         )}
         {responsable && <DineroUnidad />}
         {veAtrasados(sesion.rol) && <DeAtrasados clase={grupo ? undefined : 'dos'} />}
+        {propia && <DeDirigentes />}
         <section className={grupo || !veAtrasados(sesion.rol) ? 'dos' : 'tres'}>
           <div className="cab">
             <h2>Avisos</h2>

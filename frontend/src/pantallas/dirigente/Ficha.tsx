@@ -9,9 +9,10 @@ import { Patrulla } from '../../componentes/dirigente/Tabla'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
 import Tope from '../../componentes/Tope'
-import { deUnidad, periodoDe, periodos, type Asistencia, type Lista, type Persona } from '../../dirigentes'
+import { deGrupo, deUnidad, periodoDe, periodos, type Asistencia, type Lista, type Persona } from '../../dirigentes'
 import { celular, fecha, hoyEnChile, rutConPuntos } from '../../formato'
 import type { Sesion } from '../../tipos'
+import { useAviso } from '../../useAviso'
 import { useCarga } from '../../useCarga'
 import '../../dirigentes.css'
 
@@ -36,10 +37,11 @@ interface Props {
 
 function Contenido({ persona: p, sesion, recargar }: Props) {
   const [editando, setEditando] = useState<'progresion' | 'contacto'>()
-  const [aviso, setAviso] = useState('')
+  const [aviso, setAviso] = useAviso()
   const deSuUnidad = deUnidad(sesion.rol)
   // El administrador corrige patrulla, etapa y contacto; los apoderados siguen siendo de la unidad
   const edita = deSuUnidad || sesion.rol === 'ROLE_ADMIN'
+  const corrigeDatos = deSuUnidad || deGrupo(sesion.rol) || sesion.rol === 'ROLE_ADMIN'
   const cerrar = () => setEditando(undefined)
   const listo = () => {
     setAviso('Cambios guardados.')
@@ -71,7 +73,10 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
           <section className="caja">
             <div className="cab">
               <h2>Datos</h2>
-              {edita && <Button className="borde" label="Corregir patrulla, etapa y papeles" onClick={() => { setAviso(''); setEditando('progresion') }}>Corregir</Button>}
+              <div className="acc">
+                {corrigeDatos && <Button className="borde" label="Corregir datos" href={`/beneficiarios/${p.id}/corregir`} />}
+                {edita && <Button className="borde" label="Corregir patrulla, etapa y papeles" onClick={() => { setAviso(''); setEditando('progresion') }} />}
+              </div>
             </div>
             {datos.map(([nombre, valor]) => (
               <div key={nombre} className="li">

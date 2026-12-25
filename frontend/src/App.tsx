@@ -56,6 +56,7 @@ const Calendario = lazy(() => import('./pantallas/Calendario'))
 const InicioDirigente = lazy(() => import('./pantallas/dirigente/Inicio'))
 const Lista = lazy(() => import('./pantallas/dirigente/Beneficiarios'))
 const Ficha = lazy(() => import('./pantallas/dirigente/Ficha'))
+const CorregirDatos = lazy(() => import('./pantallas/dirigente/CorregirDatos'))
 const Asistencia = lazy(() => import('./pantallas/dirigente/Asistencia'))
 const PasarLista = lazy(() => import('./pantallas/dirigente/PasarLista'))
 
@@ -170,6 +171,7 @@ export default function App() {
         <Route path="/pagos/registrar" element={soloTesorero(<RegistrarPago />)} />
         <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios fichas={admin} />)} />
         <Route path="/beneficiarios/:id" element={sesion && (dirigente || admin) ? <Ficha sesion={sesion} /> : <Navigate to="/" replace />} />
+        <Route path="/beneficiarios/:id/corregir" element={sesion && (dirigente || admin) ? <CorregirDatos sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/inscribir" element={soloDirigente(sesion && <Inscribir sesion={sesion} />)} />
         <Route path="/beneficiarios/:id/apoderado" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <SegundoApoderado /> : <Navigate to="/beneficiarios" replace />)} />
         <Route path="/atrasados" element={sesion && veAtrasados(sesion.rol) ? <Atrasados sesion={sesion} /> : <Navigate to="/" replace />} />

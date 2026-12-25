@@ -2,21 +2,20 @@ import { useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import type { ISODateString } from '@astryxdesign/core/Calendar'
-import { DateInput } from '@astryxdesign/core/DateInput'
 import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { api, type ErrorApi } from '../../api'
 import { borrador } from '../../borrador'
 import { cuerpoApoderado, problemasApoderado, sinApoderado, type Apoderado } from '../../componentes/dirigente/apoderado'
+import { cuerpoBeneficiario, problemasBeneficiario, sinDatos } from '../../componentes/dirigente/beneficiario'
 import CamposApoderado from '../../componentes/dirigente/CamposApoderado'
+import CamposBeneficiario from '../../componentes/dirigente/CamposBeneficiario'
 import Entrega from '../../componentes/dirigente/Entrega'
 import { Cargando, Fallo } from '../../componentes/Estados'
 import SinGuardar from '../../componentes/SinGuardar'
 import Tope from '../../componentes/Tope'
 import { deUnidad } from '../../dirigentes'
 import { hoyEnChile } from '../../formato'
-import { rutValido } from '../../rut'
 import type { Sesion } from '../../tipos'
 import { useCarga } from '../../useCarga'
 import '../../dirigentes.css'
@@ -38,10 +37,8 @@ const error = (mensaje: string) => (mensaje ? { type: 'error' as const, message:
 // propia: la unidad del dirigente de unidad; los de grupo la eligen
 function Forma({ unidades, propia, listo }: { unidades: Unidad[]; propia?: Unidad; listo: (i: Inscrito) => void }) {
   const hoy = hoyEnChile()
-  const [nombre, setNombre] = useState('')
-  const [rut, setRut] = useState('')
-  const [nacimiento, setNacimiento] = useState('')
-  const [direccion, setDireccion] = useState('')
+  const [datos, setDatos] = useState(sinDatos)
+  const { nombre } = datos
   const [unidad, setUnidad] = useState(propia ? String(propia.id) : '')
   const [apoderado, setApoderado] = useState(sinApoderado)
   const [paso, setPaso] = useState(1)
@@ -50,21 +47,15 @@ function Forma({ unidades, propia, listo }: { unidades: Unidad[]; propia?: Unida
   const [enviando, setEnviando] = useState(false)
   const enCurso = useRef(false)
 
-  const problemas = {
-    nombre: nombre.trim() ? '' : 'Escribe el nombre.',
-    rut: rutValido(rut) ? '' : 'El RUT no es válido. Revisa el número y el dígito final.',
-    nacimiento: !nacimiento || nacimiento > hoy ? 'Elige la fecha de nacimiento.' : '',
-    unidad: unidad ? '' : 'Elige la unidad.',
-  }
-  const estado = (campo: keyof typeof problemas) => (revisado ? error(problemas[campo]) : undefined)
-  const escrito = [nombre, rut, nacimiento, direccion, apoderado.nombre, apoderado.correo, apoderado.telefono, propia ? '' : unidad].some(Boolean)
+  const sinUnidad = unidad ? '' : 'Elige la unidad.'
+  const escrito = [...Object.values(datos), apoderado.nombre, apoderado.correo, apoderado.telefono, propia ? '' : unidad].some(Boolean)
 
   async function seguir(e: React.FormEvent) {
     e.preventDefault()
     setRevisado(true)
     setFallo('')
     if (paso === 1) {
-      if (Object.values(problemas).some(Boolean)) return
+      if (Object.values(problemasBeneficiario(datos, hoy)).some(Boolean) || sinUnidad) return
       setRevisado(false)
       setPaso(2)
       return
@@ -74,10 +65,7 @@ function Forma({ unidades, propia, listo }: { unidades: Unidad[]; propia?: Unida
     setEnviando(true)
     try {
       const inscrito = await api<Inscrito>('POST', '/api/beneficiarios/inscribir', {
-        nombre: nombre.trim(),
-        rut: rut.trim(),
-        fechaNacimiento: nacimiento,
-        direccion: direccion.trim() || null,
+        ...cuerpoBeneficiario(datos),
         unidadId: Number(unidad),
         apoderado: cuerpoApoderado(apoderado),
       })
@@ -98,21 +86,13 @@ function Forma({ unidades, propia, listo }: { unidades: Unidad[]; propia?: Unida
       </ol>
       <form className="caja forma" onSubmit={seguir} noValidate>
         {paso === 1 ? (
-          <>
-            <div className="ancho">
-              <TextInput label="Nombre completo" value={nombre} onChange={setNombre} status={estado('nombre')} autoComplete="off" />
-            </div>
-            <TextInput label="RUT" value={rut} onChange={setRut} placeholder="12.345.678-5" status={estado('rut')} autoComplete="off" />
-            <DateInput label="Fecha de nacimiento" value={(nacimiento || undefined) as ISODateString | undefined} max={hoy as ISODateString} onChange={(v) => setNacimiento(v ?? '')} status={estado('nacimiento')} />
+          <CamposBeneficiario datos={datos} cambiar={setDatos} revisado={revisado} hoy={hoy}>
             {!propia && (
               <div className="ancho">
-                <Selector label="Unidad" placeholder="Elige" value={unidad} onChange={setUnidad} options={unidades.map((u) => ({ value: String(u.id), label: u.nombre }))} status={estado('unidad')} />
+                <Selector label="Unidad" placeholder="Elige" value={unidad} onChange={setUnidad} options={unidades.map((u) => ({ value: String(u.id), label: u.nombre }))} status={revisado ? error(sinUnidad) : undefined} />
               </div>
             )}
-            <div className="ancho">
-              <TextInput label="Dirección (opcional)" value={direccion} onChange={setDireccion} autoComplete="off" />
-            </div>
-          </>
+          </CamposBeneficiario>
         ) : (
           <>
             <p className="res ancho">

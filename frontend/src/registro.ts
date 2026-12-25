@@ -48,6 +48,7 @@ const frases: Record<string, string> = {
   ACEPTAR_SOLICITUD: 'Aceptó una solicitud de dinero',
   RECHAZAR_SOLICITUD: 'Rechazó una solicitud de dinero',
   INSCRIBIR_BENEFICIARIO: 'Inscribió a un beneficiario',
+  EDITAR_BENEFICIARIO: 'Corrigió los datos de un beneficiario',
   AGREGAR_APODERADO: 'Agregó un apoderado',
   QUITAR_APODERADO: 'Quitó un apoderado',
   EDITAR_PROGRESION: 'Corrigió patrulla, etapa o papeles',
