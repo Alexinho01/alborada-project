@@ -14,6 +14,7 @@ export interface Persona {
   nombre: string
   unidad: string
   rut: string | null
+  faltanDatos: boolean
   fechaNacimiento: string | null
   edad: number | null
   direccion: string | null

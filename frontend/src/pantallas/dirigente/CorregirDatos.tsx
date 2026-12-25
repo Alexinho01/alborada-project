@@ -61,9 +61,9 @@ function Forma({ persona, sesion }: { persona: Persona; sesion: Sesion }) {
             if (nuevo.rut !== datos.rut) setErrorRut('')
             setDatos(nuevo)
           }}
+          problemas={problemasBeneficiario(datos, hoy, tenia)}
           revisado={revisado}
           hoy={hoy}
-          tenia={tenia}
           errorRut={errorRut}
         />
         <p className="s ancho">

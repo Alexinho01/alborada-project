@@ -30,6 +30,7 @@ export default function PerfilAncho() {
         <section>
           <div className="pc-cab">
             <h2>Mis datos</h2>
+            <Button variant="secondary" label="Corregir mis datos" href="/perfil/datos" />
           </div>
           <dl className="pc-lista">
             {datos.map(

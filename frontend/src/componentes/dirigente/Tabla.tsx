@@ -53,7 +53,7 @@ export default function Tabla({ personas, cobros, conUnidad, conMontos }: Props)
                   <td className="s nn">{i + 1}</td>
                   <th scope="row">
                     <Link to={`/beneficiarios/${p.id}`}>{p.nombre}</Link>
-                    {(!p.rut || !p.fechaNacimiento) && <span className="et">Faltan datos</span>}
+                    {p.faltanDatos && <span className="et">Faltan datos</span>}
                   </th>
                   {conUnidad && <td data-l="Unidad">{p.unidad}</td>}
                   {conPatrulla && <td data-l="Patrulla">{p.patrulla ? <Patrulla patrulla={p.patrulla} /> : <Raya />}</td>}

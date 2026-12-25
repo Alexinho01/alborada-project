@@ -12,6 +12,12 @@ export function cuandoVenzaLaSesion(accion: () => void) {
   alVencer = accion
 }
 
+// El servidor bloquea al apoderado si le inscriben a alguien mientras usa la app
+let alFaltarDatos = () => {}
+export function cuandoFaltenDatos(accion: () => void) {
+  alFaltarDatos = accion
+}
+
 function mensajeGeneral(status: number) {
   if (status === 401) return 'Tu sesión terminó. Vuelve a entrar.'
   if (status === 403) return 'No tienes permiso para hacer esto. Recarga la página y, si sigue igual, avisa al administrador.'
@@ -43,6 +49,7 @@ async function pedir(metodo: string, ruta: string, cuerpo?: unknown) {
     const error = await respuesta.json().catch(() => null)
     // Los detalles que pone Spring por su cuenta vienen en inglés
     const detalle: string | undefined = /^(Invalid|Failed)\b/.test(error?.detail) ? undefined : error?.detail
+    if (respuesta.status === 403 && detalle === 'Completa tus datos para seguir') alFaltarDatos()
     throw new ErrorApi(respuesta.status, detalle ?? mensajeGeneral(respuesta.status))
   }
 

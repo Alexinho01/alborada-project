@@ -36,3 +36,5 @@ export const rutConPuntos = (rut: string) => rut.replace(/^\d+/, (n) => Number(n
 export const celular = (telefono: string) => telefono.replace(/^(\+56)(9)(\d{4})(\d{4})$/, '$1 $2 $3 $4')
 // "24-09-13"
 export const diaMesAnio = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(2, 4)}`
+// Solo los 9 números de un celular: el +56 va puesto aparte
+export const soloNumeros = (texto: string) => texto.replace(/\D/g, '').replace(/^56(?=9)/, '').slice(0, 9)

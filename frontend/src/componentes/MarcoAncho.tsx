@@ -36,13 +36,17 @@ export default function MarcoAncho({ sesion, cambiar, actual, paginas, children 
             <img src={insignia} alt="" width={62} height={51} />
             Alborada
           </span>
-          <nav aria-label="Menú">
-            {paginas.map((p) => (
-              <Link key={p.ruta} to={p.ruta} aria-current={p.ruta === actual ? 'page' : undefined}>
-                {p.nombre}
-              </Link>
-            ))}
-          </nav>
+          {paginas.length ? (
+            <nav aria-label="Menú">
+              {paginas.map((p) => (
+                <Link key={p.ruta} to={p.ruta} aria-current={p.ruta === actual ? 'page' : undefined}>
+                  {p.nombre}
+                </Link>
+              ))}
+            </nav>
+          ) : (
+            <span style={{ flex: 1 }} />
+          )}
           {sesion.roles.length > 1 ? (
             <DropdownMenu
               renderTrigger={(props) => (

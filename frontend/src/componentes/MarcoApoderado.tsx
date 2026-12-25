@@ -198,7 +198,7 @@ export default function MarcoApoderado({ sesion, cambiar, children }: Props) {
   const { pathname } = useLocation()
   const pc = useComputador()
   // Mi credencial se abre desde Mi perfil
-  const actual = pathname === '/mi-credencial' ? '/perfil' : pathname.startsWith('/noticias') ? '/noticias' : pathname
+  const actual = pathname === '/mi-credencial' || pathname === '/perfil/datos' ? '/perfil' : pathname.startsWith('/noticias') ? '/noticias' : pathname
 
   return (
     <Datos.Provider value={datos}>

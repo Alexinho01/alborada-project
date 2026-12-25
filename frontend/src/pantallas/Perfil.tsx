@@ -71,6 +71,7 @@ export default function Perfil() {
           </MetadataList>
         </Collapsible>
       </Card>
+      <Button label="Corregir mis datos" href="/perfil/datos" />
       <ClickableCard
         label={`Mis beneficiarios: ${beneficiarios()}`}
         onClick={() => {

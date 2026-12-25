@@ -1,10 +1,12 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
-import { Navigate, Outlet, Route, Routes } from 'react-router'
-import { api, cuandoVenzaLaSesion, ErrorApi } from './api'
+import { Navigate, Outlet, Route, Routes, useNavigate } from 'react-router'
+import { api, cuandoFaltenDatos, cuandoVenzaLaSesion, ErrorApi } from './api'
 import { Cargando, Fallo } from './componentes/Estados'
+import MarcoAncho from './componentes/MarcoAncho'
 import MarcoApoderado, { useApoderado } from './componentes/MarcoApoderado'
 import SinSesion from './componentes/SinSesion'
 import CrearContrasena from './pantallas/CrearContrasena'
+import DatosFamilia from './pantallas/DatosFamilia'
 import EditarNoticia from './pantallas/EditarNoticia'
 import Entrar from './pantallas/Entrar'
 import InicioAncho from './pantallas/InicioAncho'
@@ -72,6 +74,19 @@ function CalendarioApoderado({ sesion }: { sesion: Sesion }) {
   )
 }
 
+// Al corregir se vuelven a pedir el nombre de la cuenta y los de sus beneficiarios
+function MisDatosApoderado({ revisarSesion }: { revisarSesion: () => Promise<unknown> }) {
+  const { personas } = useApoderado()
+  return (
+    <DatosFamilia
+      alGuardar={async () => {
+        personas.reintentar()
+        await revisarSesion()
+      }}
+    />
+  )
+}
+
 const Inscribir = lazy(() => import('./pantallas/dirigente/Inscribir'))
 const SegundoApoderado = lazy(() => import('./pantallas/dirigente/SegundoApoderado'))
 const Atrasados = lazy(() => import('./pantallas/dirigente/Atrasados'))
@@ -84,6 +99,7 @@ export default function App() {
   const [error, setError] = useState('')
   const [vencida, setVencida] = useState(false)
   const pc = useComputador()
+  const irA = useNavigate()
 
   async function revisarSesion() {
     setError('')
@@ -105,8 +121,15 @@ export default function App() {
       setSesion(null)
       setVencida(true)
     })
+    cuandoFaltenDatos(revisarSesion)
     revisarSesion()
   }, [])
+
+  // Recién guardados sus datos: si la sesión no llega, queda en la misma pantalla
+  async function entrar() {
+    irA('/')
+    if (!(await revisarSesion())) throw new ErrorApi(0, 'Guardamos tus datos, pero no pudimos entrar. Recarga la página.')
+  }
 
   function protegidas() {
     if (error && sesion === undefined) {
@@ -124,6 +147,14 @@ export default function App() {
       )
     }
     if (!sesion) return <Navigate to="/entrar" replace />
+    // En cualquier ruta, y sin pedir nada más, hasta que complete sus datos
+    if (sesion.faltanDatos && sesion.rol === 'ROLE_APODERADO') {
+      return (
+        <MarcoAncho sesion={sesion} cambiar={setSesion} actual="" paginas={[]}>
+          <DatosFamilia primera alGuardar={entrar} />
+        </MarcoAncho>
+      )
+    }
     // La llave hace que al cambiar de rol todo se cargue de nuevo
     const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : MarcoLateral
     return (
@@ -213,6 +244,7 @@ export default function App() {
         <Route path="/cuentas/:id" element={soloAdmin(<Cuenta />)} />
         <Route path="/registro" element={soloAdmin(<Registro />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
+        <Route path="/perfil/datos" element={soloApoderado(<MisDatosApoderado revisarSesion={revisarSesion} />)} />
         <Route path="/noticias" element={menosComite(<>{sesion && <Noticias sesion={sesion} />}</>)} />
         <Route path="/noticias/nueva" element={editor} />
         <Route path="/noticias/:id/corregir" element={editor} />

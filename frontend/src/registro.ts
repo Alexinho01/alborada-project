@@ -70,6 +70,7 @@ const frases: Record<string, string> = {
   QUITAR_EVENTO: 'Quitó un evento',
   CREAR_USUARIO: 'Creó una cuenta',
   EDITAR_USUARIO: 'Corrigió una cuenta',
+  EDITAR_MIS_DATOS: 'Corrigió sus propios datos',
   DESACTIVAR_CUENTA: 'Desactivó una cuenta',
   ACTIVAR_CUENTA: 'Activó una cuenta',
   AGREGAR_ROL: 'Agregó un rol',

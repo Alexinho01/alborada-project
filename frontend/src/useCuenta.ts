@@ -15,6 +15,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
       const sesion = await api<Sesion>('PUT', '/api/sesion/rol', { rol })
       borrador.actual = null
       borrador.sinGuardar = ''
+      borrador.familia = null
       cambiar(sesion)
       irA('/')
     } catch (e) {
@@ -33,6 +34,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
     }
     borrador.actual = null
     borrador.sinGuardar = ''
+    borrador.familia = null
     cambiar(null)
     irA('/entrar')
   }

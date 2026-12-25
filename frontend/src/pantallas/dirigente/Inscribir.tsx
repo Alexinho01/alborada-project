@@ -8,6 +8,7 @@ import { Selector } from '@astryxdesign/core/Selector'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import { api, type ErrorApi } from '../../api'
 import { borrador } from '../../borrador'
+import CampoCelular from '../../componentes/CampoCelular'
 import type { Apoderado } from '../../componentes/dirigente/apoderado'
 import Inscrito from '../../componentes/dirigente/Inscrito'
 import Muestra from '../../componentes/dirigente/Muestra'
@@ -34,8 +35,6 @@ interface Listo {
 
 const conApellido = (texto: string) => /\S\s+\S/.test(texto.trim())
 const faltaNombre = (texto: string) => (conApellido(texto) ? '' : texto.trim() ? 'Falta el apellido.' : 'Escribe su nombre y apellido.')
-// Solo los 9 números: el +56 ya está puesto
-const soloNumeros = (texto: string) => texto.replace(/\D/g, '').replace(/^56(?=9)/, '').slice(0, 9)
 const error = (mensaje: string) => (mensaje ? { type: 'error' as const, message: mensaje } : undefined)
 
 // propia: la unidad del dirigente de unidad; los de grupo y el administrador la eligen
@@ -127,18 +126,12 @@ function Pantalla({ unidades, propia }: { unidades: Unidad[]; propia?: Unidad })
             {porCorreo ? (
               <TextInput key="correo" label="Correo" type="email" description="Si ya tiene a alguien inscrito en el grupo, escribe el mismo correo." value={correo} onChange={setCorreo} status={estado('correo')} autoComplete="off" />
             ) : (
-              <TextInput
+              <CampoCelular
                 key="celular"
-                label="Celular"
-                type="tel"
-                inputMode="numeric"
                 description="Son 9 números. Si ya tiene a alguien inscrito en el grupo, escribe el mismo celular."
-                placeholder="9 1234 5678"
-                startIcon={<b>+56</b>}
                 value={celular}
-                onChange={(v) => setCelular(soloNumeros(v))}
+                onChange={setCelular}
                 status={estado('celular')}
-                autoComplete="off"
               />
             )}
             {fallo && (

@@ -1,0 +1,13 @@
+.fam { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-5); }
+.fam-tarjetas { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-5); align-items: start; }
+.fam-hijos { display: grid; gap: var(--spacing-5); }
+.fam-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacing-5); align-items: start; }
+.fam-campos > h2, .fam-campos > .ancho { grid-column: 1 / -1; }
+@media (min-width: 600px) {
+  .fam-campos:not(.fam-una) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .fam-tarjetas:not(.fam-sola) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); }
+  .fam-sola { max-width: 560px; }
+}
+.pc-sec > .fam { margin-top: var(--spacing-5); }

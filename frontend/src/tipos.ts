@@ -6,6 +6,8 @@ export interface Sesion {
   rol: string
   roles: string[]
   unidad: string | null
+  // El apoderado no puede usar la app hasta completarlos
+  faltanDatos?: boolean
 }
 
 export interface Beneficiario {

@@ -4,6 +4,8 @@ export const borrador = {
   abierto: false,
   // Lo que se perdería al salir de otro formulario (lista marcada, inscripción a medias)
   sinGuardar: '',
+  // Los datos de la familia a medio corregir, sin la contraseña. "de": sobre qué datos se escribieron
+  familia: null as { de: string; escrito: unknown } | null,
 }
 
 export const puedeSalir = () => {
