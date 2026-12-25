@@ -38,6 +38,7 @@ export const nombreRol: Record<string, string> = {
   ROLE_RESPONSABLE_UNIDAD: 'Responsable de Unidad',
   ROLE_ASISTENTE_UNIDAD: 'Asistente de Unidad',
   ROLE_APODERADO: 'Apoderado',
+  ROLE_COMITE: 'Comité de apoderados',
 }
 
 export interface Noticia {

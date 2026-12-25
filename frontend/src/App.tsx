@@ -2,14 +2,12 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, Outlet, Route, Routes } from 'react-router'
 import { api, cuandoVenzaLaSesion, ErrorApi } from './api'
 import { Cargando, Fallo } from './componentes/Estados'
-import Marco from './componentes/Marco'
-import MarcoApoderado from './componentes/MarcoApoderado'
+import MarcoApoderado, { useApoderado } from './componentes/MarcoApoderado'
 import SinSesion from './componentes/SinSesion'
 import CrearContrasena from './pantallas/CrearContrasena'
 import EditarNoticia from './pantallas/EditarNoticia'
 import Entrar from './pantallas/Entrar'
 import InicioAncho from './pantallas/InicioAncho'
-import Inicio from './pantallas/Inicio'
 import InicioApoderado from './pantallas/InicioApoderado'
 import MiCredencial, { MiCredencialApoderado } from './pantallas/MiCredencial'
 import Noticias from './pantallas/Noticias'
@@ -17,6 +15,7 @@ import Pagos from './pantallas/Pagos'
 import PagosAncho from './pantallas/PagosAncho'
 import Perfil from './pantallas/Perfil'
 import PerfilAncho from './pantallas/PerfilAncho'
+import { deUnidad, esDirigente } from './dirigentes'
 import type { Sesion } from './tipos'
 import { useComputador } from './useComputador'
 
@@ -33,6 +32,23 @@ const Beneficios = lazy(() => import('./pantallas/tesorero/Beneficios'))
 const EditarBeneficio = lazy(() => import('./pantallas/tesorero/EditarBeneficio'))
 const AnotarVentas = lazy(() => import('./pantallas/tesorero/AnotarVentas'))
 const CargarSaldo = lazy(() => import('./pantallas/tesorero/CargarSaldo'))
+
+const Calendario = lazy(() => import('./pantallas/Calendario'))
+const InicioDirigente = lazy(() => import('./pantallas/dirigente/Inicio'))
+const Lista = lazy(() => import('./pantallas/dirigente/Beneficiarios'))
+const Ficha = lazy(() => import('./pantallas/dirigente/Ficha'))
+const Asistencia = lazy(() => import('./pantallas/dirigente/Asistencia'))
+const PasarLista = lazy(() => import('./pantallas/dirigente/PasarLista'))
+
+// El apoderado ve las unidades de sus beneficiarios
+function CalendarioApoderado({ sesion }: { sesion: Sesion }) {
+  const { personas } = useApoderado()
+  return (
+    <Suspense fallback={<Cargando />}>
+      <Calendario sesion={sesion} titulo="Calendario" unidades={[...new Set(personas.datos?.map((p) => p.unidad))]} />
+    </Suspense>
+  )
+}
 
 const conPlata = (rol?: string) => rol === 'ROLE_TESORERO' || rol === 'ROLE_ADMIN'
 
@@ -83,7 +99,7 @@ export default function App() {
     }
     if (!sesion) return <Navigate to="/entrar" replace />
     // La llave hace que al cambiar de rol todo se cargue de nuevo
-    const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : conPlata(sesion.rol) ? MarcoLateral : Marco
+    const Contenedor = sesion.rol === 'ROLE_APODERADO' ? MarcoApoderado : MarcoLateral
     return (
       <Suspense fallback={<Cargando />}>
         <Contenedor key={sesion.rol} sesion={sesion} cambiar={setSesion}>
@@ -99,18 +115,39 @@ export default function App() {
   const tesorero = conPlata(sesion?.rol)
   const soloTesorero = (pantalla: React.ReactNode) => (tesorero ? pantalla : <Navigate to="/" replace />)
 
-  // Publican todos los roles menos el apoderado; el servidor lo revisa igual
-  const editor = apoderado ? <Navigate to="/noticias" replace /> : <>{sesion && <EditarNoticia sesion={sesion} />}</>
+  const comite = sesion?.rol === 'ROLE_COMITE'
+  const dirigente = esDirigente(sesion?.rol)
+  const soloDirigente = (pantalla: React.ReactNode) => (dirigente ? pantalla : <Navigate to="/" replace />)
+  // El comité solo tiene el calendario y su credencial
+  const menosComite = (pantalla: React.ReactNode) => (comite ? <Navigate to="/" replace /> : pantalla)
+
+  function portada() {
+    if (!sesion) return null
+    if (apoderado) return pc ? <InicioAncho /> : <InicioApoderado />
+    if (comite) return <Calendario sesion={sesion} titulo="Planificación" />
+    return tesorero ? <Resumen nombre={sesion.nombre} /> : <InicioDirigente sesion={sesion} />
+  }
+
+  // Publican todos los roles menos el apoderado y el comité; el servidor lo revisa igual
+  const editor = apoderado || comite ? <Navigate to="/noticias" replace /> : <>{sesion && <EditarNoticia sesion={sesion} />}</>
 
   return (
     <Routes>
       <Route path="/entrar" element={sesion ? <Navigate to="/" replace /> : <Entrar vencida={vencida} revisarSesion={revisarSesion} />} />
       <Route path="/crear-contrasena" element={<CrearContrasena revisarSesion={revisarSesion} />} />
       <Route element={protegidas()}>
-        <Route path="/" element={apoderado ? (pc ? <InicioAncho /> : <InicioApoderado />) : <>{sesion && (tesorero ? <Resumen nombre={sesion.nombre} /> : <Inicio sesion={sesion} />)}</>} />
+        <Route path="/" element={portada()} />
         <Route path="/pagos" element={tesorero ? <PagosHechos /> : soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
         <Route path="/pagos/registrar" element={soloTesorero(<RegistrarPago />)} />
-        <Route path="/beneficiarios" element={soloTesorero(<Beneficiarios />)} />
+        <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios />)} />
+        <Route path="/beneficiarios/:id" element={soloDirigente(sesion && <Ficha sesion={sesion} />)} />
+        <Route path="/asistencia" element={soloDirigente(sesion && <Asistencia sesion={sesion} />)} />
+        <Route path="/asistencia/:fecha" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <PasarLista /> : <Navigate to="/asistencia" replace />)} />
+        <Route path="/planificacion" element={soloDirigente(sesion && <Calendario sesion={sesion} titulo="Planificación" />)} />
+        <Route
+          path="/calendario"
+          element={sesion && apoderado ? <CalendarioApoderado sesion={sesion} /> : soloTesorero(sesion && <Calendario sesion={sesion} titulo="Calendario" />)}
+        />
         <Route path="/cobros" element={soloTesorero(<Cobros />)} />
         <Route path="/cobros/nuevo" element={soloTesorero(<EditarCobro />)} />
         <Route path="/cobros/:id/corregir" element={soloTesorero(<EditarCobro />)} />
@@ -121,7 +158,7 @@ export default function App() {
         <Route path="/beneficios/saldos/cargar" element={soloTesorero(<CargarSaldo />)} />
         <Route path="/valores" element={soloTesorero(<Valores />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
-        <Route path="/noticias" element={<>{sesion && <Noticias sesion={sesion} />}</>} />
+        <Route path="/noticias" element={menosComite(<>{sesion && <Noticias sesion={sesion} />}</>)} />
         <Route path="/noticias/nueva" element={editor} />
         <Route path="/noticias/:id/corregir" element={editor} />
         <Route path="/mi-credencial" element={apoderado ? <MiCredencialApoderado /> : <MiCredencial />} />

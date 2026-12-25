@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react'
 import { Layout, HStack, LayoutContent, VStack } from '@astryxdesign/core/Layout'
-import { Heading } from '@astryxdesign/core/Text'
+import { Heading, Text } from '@astryxdesign/core/Text'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { useComputador } from '../useComputador'
 import { useTitulo } from '../useTitulo'
@@ -13,6 +13,8 @@ export const EnLateral = createContext(false)
 interface Props {
   titulo: string
   pestana?: string
+  // Línea bajo el título
+  detalle?: string
   sinTitulo?: boolean
   // Botón principal de la página
   accion?: React.ReactNode
@@ -23,14 +25,14 @@ interface Props {
   children: React.ReactNode
 }
 
-export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, ancha, suelta, children }: Props) {
+export default function Pagina({ titulo, pestana = titulo, detalle, sinTitulo, accion, ancha, suelta, children }: Props) {
   useTitulo(pestana)
   const lateral = useContext(EnLateral)
   const pc = useComputador()
   if (lateral) {
     return (
       <>
-        <Tope titulo={titulo} pestana={pestana}>
+        <Tope titulo={titulo} pestana={pestana} detalle={detalle}>
           {accion}
         </Tope>
         {suelta ? children : <div className={ancha ? 'caja' : 'caja angosta'}>{children}</div>}
@@ -43,7 +45,10 @@ export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, an
         <Franja titulo={titulo} pestana={pestana}>
           {accion}
         </Franja>
-        <div className={ancha ? 'pc-sec' : 'pc-sec pc-angosto'}>{children}</div>
+        <div className={ancha ? 'pc-sec' : 'pc-sec pc-angosto'}>
+          {detalle && <p>{detalle}</p>}
+          {children}
+        </div>
       </>
     )
   }
@@ -56,6 +61,7 @@ export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, an
           ) : (
             <Heading level={1} color="accent">{titulo}</Heading>
           )}
+          {detalle && <Text display="block" color="secondary">{detalle}</Text>}
           {accion && <HStack>{accion}</HStack>}
           {children}
         </VStack>

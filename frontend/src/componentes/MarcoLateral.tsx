@@ -8,25 +8,47 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import insignia from '../tema/insignia.png'
 import { nombreRol, type Sesion } from '../tipos'
+import { esDirigente } from '../dirigentes'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Boleta, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Tarjeta } from './Iconos'
+import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Tarjeta } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
-const paginas = [
-  { ruta: '/', nombre: 'Inicio', icono: Casa },
-  { ruta: '/noticias', nombre: 'Avisos', icono: Diario },
-  { ruta: '/beneficiarios', nombre: 'Beneficiarios', corto: 'Personas', icono: Grupo },
-  { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
-  { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },
-  { ruta: '/beneficios', nombre: 'Beneficios', icono: Entrada },
-  { ruta: '/valores', nombre: 'Valores', icono: Ajustes },
-]
-// En celular caben estas cuatro; lo demás va en Más
-const abajo = ['/', '/beneficiarios', '/pagos', '/cobros']
+const inicio = { ruta: '/', nombre: 'Inicio', icono: Casa }
+const avisos = { ruta: '/noticias', nombre: 'Avisos', icono: Diario }
+const beneficiarios = { ruta: '/beneficiarios', nombre: 'Beneficiarios', corto: 'Personas', icono: Grupo }
 const credencial = { ruta: '/mi-credencial', nombre: 'Mi credencial', icono: Credencial }
+
+interface Enlace {
+  ruta: string
+  nombre: string
+  corto?: string
+  icono: typeof Casa
+}
+
+// abajo: las que caben en la barra del celular; lo demás va en Más
+function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
+  if (rol === 'ROLE_COMITE') {
+    return { paginas: [{ ruta: '/', nombre: 'Planificación', icono: Calendario }], abajo: ['/'] }
+  }
+  if (esDirigente(rol)) {
+    const paginas = [inicio, avisos, beneficiarios, { ruta: '/asistencia', nombre: 'Asistencia', icono: Asistencia }, { ruta: '/planificacion', nombre: 'Planificación', icono: Calendario }]
+    return { paginas, abajo: ['/', '/beneficiarios', '/asistencia', '/planificacion'] }
+  }
+  const paginas = [
+    inicio,
+    avisos,
+    beneficiarios,
+    { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
+    { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },
+    { ruta: '/beneficios', nombre: 'Beneficios', icono: Entrada },
+    { ruta: '/valores', nombre: 'Valores', icono: Ajustes },
+    { ruta: '/calendario', nombre: 'Calendario', icono: Calendario },
+  ]
+  return { paginas, abajo: ['/', '/beneficiarios', '/pagos', '/cobros'] }
+}
 
 interface Props {
   sesion: Sesion
@@ -39,6 +61,7 @@ export default function MarcoLateral({ sesion, cambiar, children }: Props) {
   const { error, setError, cambiarRol, salir } = useCuenta(cambiar)
   const [mas, setMas] = useState(false)
   const pc = useComputador()
+  const { paginas, abajo } = menuDe(sesion.rol)
   const actual = pathname === '/' ? '/' : `/${pathname.split('/')[1]}`
 
   useEffect(() => {
@@ -48,7 +71,7 @@ export default function MarcoLateral({ sesion, cambiar, children }: Props) {
   // La hoja tapa la pantalla nueva y también el aviso de error
   useEffect(() => setMas(false), [pathname, error])
 
-  const enlace = (p: (typeof paginas)[number]) => (
+  const enlace = (p: Enlace) => (
     <Link key={p.ruta} to={p.ruta} aria-current={p.ruta === actual ? 'page' : undefined} onClick={() => setMas(false)}>
       <p.icono aria-hidden />
       {p.nombre}

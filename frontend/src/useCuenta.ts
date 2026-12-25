@@ -14,6 +14,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
     try {
       const sesion = await api<Sesion>('PUT', '/api/sesion/rol', { rol })
       borrador.actual = null
+      borrador.marcas = false
       cambiar(sesion)
       irA('/')
     } catch (e) {
@@ -31,6 +32,7 @@ export function useCuenta(cambiar: (sesion: Sesion | null) => void) {
       if ((e as ErrorApi).status !== 401) return setError((e as ErrorApi).message)
     }
     borrador.actual = null
+    borrador.marcas = false
     cambiar(null)
     irA('/entrar')
   }

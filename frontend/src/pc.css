@@ -41,7 +41,6 @@
 .pc-barra nav { display: flex; flex: 1; gap: 28px; }
 .pc-barra nav a { display: flex; align-items: center; min-height: 44px; color: inherit; text-decoration: none; border-block: 3px solid transparent; }
 .pc-barra nav a[aria-current] { border-bottom-color: var(--marca-naranjo); font-weight: 700; }
-.pc-rol { display: block; font-size: 0.8125rem; line-height: 1.3; }
 .pc-barra button { height: auto; min-height: 44px; }
 .pc-barra button { font: inherit; padding-inline: 8px; margin-inline: -8px; }
 .pc-nombre, .pc-barra button { overflow-wrap: anywhere; }

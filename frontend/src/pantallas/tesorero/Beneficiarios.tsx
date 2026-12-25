@@ -10,9 +10,9 @@ import Tope from '../../componentes/Tope'
 import { monto } from '../../formato'
 import { sumarReparto, type Persona, type Planilla as Datos } from '../../planilla'
 import { useAviso } from '../../useAviso'
+import { sinTildes } from '../../palabras'
 import { useCarga } from '../../useCarga'
 
-const sinTildes = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 
 // Los dirigentes van al final de su unidad
 const delGrupo = (personas: Persona[], nombre: string) =>

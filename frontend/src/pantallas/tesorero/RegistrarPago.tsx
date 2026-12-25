@@ -14,6 +14,7 @@ import UsarSaldo from '../../componentes/tesorero/UsarSaldo'
 import { clave, mediosDirectos, nombreMedio, porPagar, sumar, type MedioDirecto, type Persona, type Planilla } from '../../planilla'
 import { concepto, suma } from '../../resumen'
 import type { Deuda } from '../../tipos'
+import { sinTildes } from '../../palabras'
 import { useCarga } from '../../useCarga'
 
 interface Valor {
@@ -22,7 +23,6 @@ interface Valor {
   desde: string
 }
 
-const sinTildes = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')
 const detalle = (p: Persona) => p.unidad ?? (p.tipo === 'APODERADO' ? 'Apoderado' : 'Dirigente')
 
 function Elegir({ personas }: { personas: Persona[] }) {

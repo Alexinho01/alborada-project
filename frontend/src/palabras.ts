@@ -33,3 +33,6 @@ const limpiar = (texto: string) =>
     .replace(/^un mil\b/, 'mil')
 
 export const coincide = (texto: string, monto: number) => limpiar(texto) === enPalabras(monto)
+
+// Para buscar por nombre sin fijarse en tildes ni mayúsculas
+export const sinTildes = (texto: string) => texto.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '')

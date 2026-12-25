@@ -55,3 +55,6 @@ export const Ajustes = trazo(
   </>,
 )
 export const Rayas = trazo(<path d="M5 7h14M5 12h14M5 17h14" />)
+export const Equis = trazo(<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />)
+export const Calendario = trazo(<path d="M4 6h16v14H4zM4 10h16M8 3v5M16 3v5M8 14h3M8 17h6" />)
+export const Asistencia = trazo(<path d="M5 4h14v17H5zM9 3v3M15 3v3M8.5 13.5l2.5 2.5 4.5-5" />)

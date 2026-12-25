@@ -1,0 +1,99 @@
+/* Pantallas de dirigentes, sobre las clases de tesorero.css */
+.tes {
+  & .angosta { max-width: 760px; }
+  & button.fil { min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--color-border); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; overflow-wrap: anywhere; }
+  & button.fil[aria-pressed='true'] { border-color: var(--tit); background: var(--suave); font-weight: 700; }
+  & .buscar { width: min(100%, 300px); }
+  /* Sin esto, lo oculto para lector de pantalla estira la página */
+  & .scroll { position: relative; }
+
+  /* Lista y asistencia */
+  & .hoja { width: 100%; border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+  & .hoja th, & .hoja td { padding: 4px 3px; text-align: center; font-weight: 500; white-space: nowrap; }
+  & .hoja thead th { padding-bottom: 8px; color: var(--color-text-secondary); }
+  & .hoja thead th.cb { max-width: 96px; white-space: normal; line-height: 1.2; font-size: 0.71875rem; }
+  & .hoja tr > :nth-child(2) { position: sticky; left: 0; z-index: 1; padding-inline: 4px 8px; text-align: start; background: var(--color-background-card); }
+  & .hoja .r { text-align: end; }
+  & .hoja .per > *, & .hoja .tot > * { border-top: 1px solid var(--color-border); }
+  & .hoja th[scope='row'] { min-width: 140px; max-width: 220px; white-space: normal; overflow-wrap: anywhere; }
+  & .hoja th[scope='row'] a { display: flex; align-items: center; min-height: 44px; font-size: 0.875rem; font-weight: 700; text-decoration: none; }
+  & .hoja th[scope='row'] a:hover { text-decoration: underline; }
+  & .hoja .per[style] > .nn { box-shadow: inset 6px 0 var(--pa); padding-inline-start: 10px; }
+  & .hoja .tot > * { padding-block: 9px; background: var(--suave); font-weight: 700; }
+  & .hoja .tot > :nth-child(2) { background: var(--suave); }
+  & .hoja .ce { min-width: 42px; height: 32px; }
+  & .hoja .ce.pp { font-size: 0.75rem; }
+  & .ha .ce { min-width: 32px; }
+  & .ce.fa { background: light-dark(#f6d5d2, #5a231f); color: light-dark(#7d0808, #ffd9d5); }
+  & .ce.va { border: 1px dashed var(--color-border); }
+  & .ce svg { width: 18px; height: 18px; stroke-width: 3; }
+  & .ha thead a, & .ha thead span { display: grid; place-content: center; min-width: 36px; min-height: 44px; line-height: 1.25; }
+  & .ha thead a { color: inherit; text-decoration: underline; }
+  & .ha thead span.futuro { opacity: 0.6; }
+  & .ley2 { display: flex; flex-wrap: wrap; gap: 4px 16px; }
+  & .ley2 > span { display: flex; align-items: center; gap: 7px; }
+  & .ley2 .ce { min-width: 22px; width: 22px; height: 22px; margin: 0; font-style: normal; font-size: 0.75rem; }
+  & .ley2 .ce svg { width: 14px; height: 14px; }
+
+  /* Pasar lista */
+  & .pasa { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 16px; padding: 12px 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+  & .pasa b, & .pasa .s { display: block; }
+  & .tres-b { display: flex; gap: 8px; }
+  & .tres-b button { min-height: 44px; padding: 0 14px; border: 1.5px solid var(--color-border); border-radius: 8px; background: none; color: inherit; font: inherit; cursor: pointer; }
+  & .tres-b [aria-pressed='true'] { border-color: currentColor; font-weight: 700; box-shadow: inset 0 0 0 1px currentColor; }
+  & .tres-b .VINO[aria-pressed='true'] { background: var(--color-success-muted); color: var(--color-on-success-muted); }
+  & .tres-b .FALTO[aria-pressed='true'] { background: light-dark(#f6d5d2, #5a231f); color: light-dark(#7d0808, #ffd9d5); }
+  & .tres-b .JUSTIFICO[aria-pressed='true'] { background: var(--color-warning-muted); color: var(--color-on-warning-muted); }
+
+  /* Ficha */
+  & .ficha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+  & .ficha h2 { margin-bottom: 12px; }
+  & .ficha .cab h2 { margin: 0; }
+  & .ficha .li > :first-child { flex: none; }
+  & .ficha .li > :last-child { flex: 0 1 auto; }
+  & .est { display: grid; justify-items: end; gap: 4px; }
+  & .et.debe { background: var(--color-background-error-inverted); color: #fff; }
+
+  /* Inicio */
+  & .logo-g { width: 56px; height: 56px; object-fit: contain; }
+  & .burdeo .cab { align-items: center; margin-bottom: 12px; }
+  & a.falta { text-decoration: none; }
+  & a.falta:hover b { text-decoration: underline; }
+  & a.falta > b { font-size: 1.375rem; }
+  & .seis .rojo, & .seis .s { display: block; }
+  & .sg { margin-bottom: 4px; font-size: 2.25rem; color: var(--tit); }
+
+  & .patrulla-fila { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+  & .patrulla-fila > :first-child { flex: 1 1 160px; }
+
+  @media (max-width: 700px) {
+    & .filtros > .acc, & .filtros > .acc > * { width: auto; }
+    & .filtros > .acc, & .buscar { width: 100%; }
+    & .tabla.tk:not(.simple) tr { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    & .tabla.tk:not(.simple) td { grid-column: auto; }
+    & .tabla.tk:not(.simple) .a { grid-column: 1 / -1; grid-row: auto; }
+    & .tabla.tk td[data-l]::before { content: attr(data-l); display: block; font-size: 0.78125rem; color: var(--color-text-secondary); }
+
+    & .hoja thead, & .hoja .nn { display: none; }
+    & .hoja, & .hoja tbody { display: block; }
+    & .hoja .per, & .hoja .tot { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 10px 0; border-top: 1px solid var(--color-border); }
+    & .hoja .per[style] { border-inline-start: 6px solid var(--pa); padding-inline-start: 10px; }
+    & .hoja .per > *, & .hoja .tot > *, & .hoja .tot > :nth-child(2) { position: static; padding: 0; border: 0; background: none; white-space: normal; overflow-wrap: anywhere; }
+    & .hoja th[scope='row'] { grid-column: 1 / -1; max-width: none; text-align: start; }
+    & .hoja .per > .ap { white-space: nowrap; font-size: 0.75rem; letter-spacing: -0.01em; }
+    & .hoja th[scope='row'] a { font-size: 1rem; }
+    & .hoja td::before { content: attr(data-l); display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; color: var(--color-text-secondary); }
+    & .hoja .r { text-align: center; }
+    & .hoja .ce { width: 100%; }
+    & .ha .per, & .ha .tot { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+    & .ha td:has(.no), & .ha .tot td.vac { display: none; }
+    & .ha .tot { padding: 12px 10px; border-radius: 8px; background: var(--suave); }
+    & .pasa > span { flex: 1 1 100%; }
+    & .tres-b { width: 100%; }
+    & .tres-b button { flex: 1; padding: 0 4px; }
+  }
+
+  @media (min-width: 901px) {
+    & .ficha { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); }
+  }
+}

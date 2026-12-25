@@ -15,7 +15,7 @@ import insignia from '../tema/insignia.png'
 import type { Beneficiario, Deuda, Sesion } from '../tipos'
 import { useCarga } from '../useCarga'
 import { useComputador } from '../useComputador'
-import { Casa, Diario, Persona, Peso } from './Iconos'
+import { Calendario, Casa, Diario, Persona, Peso } from './Iconos'
 import MarcoAncho from './MarcoAncho'
 
 // Si falla uno, falla todo: un total incompleto engaña
@@ -39,6 +39,7 @@ export const useApoderado = () => useContext(Datos)!
 const paginas = [
   { ruta: '/', nombre: 'Inicio', icono: Casa },
   { ruta: '/pagos', nombre: 'Pagos', icono: Peso },
+  { ruta: '/calendario', nombre: 'Calendario', icono: Calendario },
   { ruta: '/noticias', nombre: 'Avisos', icono: Diario },
   { ruta: '/perfil', nombre: 'Mi perfil', icono: Persona },
 ]

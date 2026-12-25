@@ -15,21 +15,11 @@ interface Props {
   cambiar: (sesion: Sesion | null) => void
   actual: string
   paginas: { ruta: string; nombre: string }[]
-  // El apoderado no lo necesita; los demás roles sí
-  conRol?: boolean
   children: React.ReactNode
 }
 
-export default function MarcoAncho({ sesion, cambiar, actual, paginas, conRol, children }: Props) {
+export default function MarcoAncho({ sesion, cambiar, actual, paginas, children }: Props) {
   const { error, cambiarRol, salir } = useCuenta(cambiar)
-  const quien = conRol ? (
-    <span>
-      {sesion.nombre}
-      <span className="pc-rol">{nombreRol[sesion.rol]}</span>
-    </span>
-  ) : (
-    sesion.nombre
-  )
 
   useEffect(() => {
     scrollTo(0, 0)
@@ -57,8 +47,8 @@ export default function MarcoAncho({ sesion, cambiar, actual, paginas, conRol, c
             <DropdownMenu
               renderTrigger={(props) => (
                 <MediaTheme mode="dark">
-                  <Button {...props} variant="ghost" label={`${sesion.nombre}${conRol ? `, ${nombreRol[sesion.rol]}` : ''}. Cambiar de rol`} endContent={<Icon icon="chevronDown" size="sm" />}>
-                    {quien}
+                  <Button {...props} variant="ghost" label={`${sesion.nombre}. Cambiar de rol`} endContent={<Icon icon="chevronDown" size="sm" />}>
+                    {sesion.nombre}
                   </Button>
                 </MediaTheme>
               )}
@@ -70,7 +60,7 @@ export default function MarcoAncho({ sesion, cambiar, actual, paginas, conRol, c
               </DropdownMenuRadioGroup>
             </DropdownMenu>
           ) : (
-            <span className="pc-nombre">{quien}</span>
+            <span className="pc-nombre">{sesion.nombre}</span>
           )}
           <Button variant="ghost" label="Salir" onClick={salir} />
         </header>

@@ -29,3 +29,10 @@ export function hace(iso: string) {
   if (dias === 1) return 'ayer'
   return dias <= 7 ? `hace ${dias} días` : fecha(iso)
 }
+
+// El servidor lo guarda sin puntos: "12345678-5"
+export const rutConPuntos = (rut: string) => rut.replace(/^\d+/, (n) => Number(n).toLocaleString('es-CL'))
+// "+56912345678" queda en "+56 9 1234 5678"
+export const celular = (telefono: string) => telefono.replace(/^(\+56)(9)(\d{4})(\d{4})$/, '$1 $2 $3 $4')
+// "24-09-13"
+export const diaMesAnio = (iso: string) => `${iso.slice(8, 10)}-${iso.slice(5, 7)}-${iso.slice(2, 4)}`

@@ -16,6 +16,7 @@ const colores: Record<string, [string, string?]> = {
 }
 const logos: Record<string, string> = { Golondrinas: golondrinas, Lobatos: lobatos, Guías: guias, Scouts: scouts, Pioneros: pioneros, Caminantes: caminantes }
 
+export const unidades = Object.keys(colores)
 export const logoDeUnidad = (unidad: string): string | undefined => logos[unidad]
 
 export function coloresDeUnidad(unidad: string) {
