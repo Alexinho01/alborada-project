@@ -506,6 +506,35 @@ class RendicionTests {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void cadaDirigenteVeAQuienesLlevanSuUnidadYNadaMas() throws Exception {
+        Usuario abel = usuario("abel", "Scouts", "ROLE_ASISTENTE_UNIDAD");
+        abel.getRoles().add(roleRepo.findByNombre("ROLE_APODERADO").orElseThrow());
+        usuario("baja", "Scouts", "ROLE_ASISTENTE_UNIDAD").setActivo(false);
+        usuario("apoderada", "Scouts", "ROLE_APODERADO");
+        elegir(scouts, abel.getId()).andExpect(status().isNoContent());
+
+        String deScouts = leer(asistente, "/api/unidad/dirigentes");
+
+        assertThat(JsonPath.<List<String>>read(deScouts, "$[*].nombre"))
+                .containsExactly("responsable", "abel", "asistente");
+        assertThat(JsonPath.<List<String>>read(deScouts, "$[1].roles")).containsExactly("ROLE_ASISTENTE_UNIDAD");
+        assertThat(JsonPath.<List<Boolean>>read(deScouts, "$[*].tesorero")).containsExactly(false, true, false);
+        assertThat(JsonPath.<java.util.Map<String, Object>>read(deScouts, "$[0]"))
+                .containsOnlyKeys("nombre", "roles", "tesorero");
+        assertThat(JsonPath.<List<String>>read(leer(lobatos, "/api/unidad/dirigentes"), "$[*].nombre"))
+                .containsExactly("lobo");
+        usuario("suelto", null, "ROLE_RESPONSABLE_UNIDAD");
+        assertThat(leer(entrar("suelto"), "/api/unidad/dirigentes")).isEqualTo("[]");
+
+        for (String rol : List.of("ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO",
+                "ROLE_APODERADO", "ROLE_COMITE")) {
+            usuario(rol.toLowerCase(), "Scouts", rol);
+            mvc.perform(get("/api/unidad/dirigentes").session(entrar(rol.toLowerCase())))
+                    .andExpect(status().isForbidden());
+        }
+    }
+
     private ResultActions pedir(MockHttpSession sesion, String monto, String motivo) throws Exception {
         return enviar(sesion, post("/api/solicitudes"),
                 "{\"monto\": %s, \"motivo\": \"%s\"}".formatted(monto, motivo));

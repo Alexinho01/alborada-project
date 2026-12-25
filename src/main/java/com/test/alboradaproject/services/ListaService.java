@@ -1,5 +1,10 @@
 package com.test.alboradaproject.services;
 
+import com.test.alboradaproject.domain.entities.Usuario;
+import java.util.Comparator;
+import java.util.Locale;
+import java.util.Set;
+import java.text.Collator;
 import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Patrulla;
 import com.test.alboradaproject.dto.*;
@@ -38,6 +43,8 @@ public class ListaService {
     @Autowired
     private PatrullaRepository patrullaRepo;
 
+    private static final Set<String> ROLES_DE_UNIDAD = Set.of("ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD");
+
     @Autowired
     private UnidadRepository unidadRepo;
 
@@ -75,6 +82,29 @@ public class ListaService {
         return new ListaResponse(cobros.stream()
                 .map(c -> new ListaResponse.Cobro(c.id(), c.motivo(), sinMontos ? null : c.monto()))
                 .toList(), personas);
+    }
+
+    // Quiénes llevan la unidad de quien pregunta, con el Responsable primero
+    @Transactional(readOnly = true)
+    public List<DirigenteUnidadResponse> dirigentes(Long operadorId) {
+        Long unidadId = alcance.de(operadorId);
+        if (unidadId == null) {
+            return List.of();
+        }
+        Usuario tesorero = unidadRepo.findById(unidadId).orElseThrow().getTesorero();
+        List<Long> ids = usuarioRepo.dirigentesDe(unidadId).stream().map(OpcionResponse::id).toList();
+        Collator porNombre = Collator.getInstance(Locale.forLanguageTag("es"));
+        return usuarioRepo.cuentas(ids).stream()
+                .collect(Collectors.groupingBy(CuentaFila::id))
+                .values().stream()
+                .map(filas -> new DirigenteUnidadResponse(filas.getFirst().nombre(),
+                        filas.stream().map(CuentaFila::rol).filter(ROLES_DE_UNIDAD::contains)
+                                .sorted(Comparator.reverseOrder()).toList(),
+                        tesorero != null && tesorero.getId().equals(filas.getFirst().id())))
+                .sorted(Comparator
+                        .comparing((DirigenteUnidadResponse d) -> !d.roles().contains("ROLE_RESPONSABLE_UNIDAD"))
+                        .thenComparing(DirigenteUnidadResponse::nombre, porNombre))
+                .toList();
     }
 
     @Transactional

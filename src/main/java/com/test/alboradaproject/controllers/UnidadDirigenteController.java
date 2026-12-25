@@ -30,6 +30,11 @@ public class UnidadDirigenteController {
     @Autowired
     private AsistenciaService asistenciaService;
 
+    @GetMapping("/unidad/dirigentes")
+    public List<DirigenteUnidadResponse> dirigentes(@AuthenticationPrincipal Sesion sesion) {
+        return listaService.dirigentes(sesion.id());
+    }
+
     @GetMapping("/lista")
     public ListaResponse lista(@RequestParam(required = false) Long unidadId,
             @AuthenticationPrincipal Sesion sesion, Authentication auth) {

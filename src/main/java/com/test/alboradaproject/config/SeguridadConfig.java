@@ -34,7 +34,8 @@ public class SeguridadConfig {
                         .requestMatchers("/api/sesion/**", "/api/eventos/**", "/api/mis-deudas").authenticated()
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/rendiciones/tesorero-unidad").hasAuthority("ROLE_RESPONSABLE_UNIDAD")
-                        .requestMatchers("/api/rendiciones/unidad", "/api/rendiciones/compras")
+                        .requestMatchers("/api/rendiciones/unidad", "/api/rendiciones/compras",
+                                "/api/unidad/dirigentes")
                         .hasAnyAuthority("ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD")
                         .requestMatchers("/api/rendiciones/**", "/api/gastos/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
