@@ -38,6 +38,9 @@ public class SeguridadConfig {
                         .hasAnyAuthority("ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD")
                         .requestMatchers("/api/rendiciones/**", "/api/gastos/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/solicitudes").hasAuthority("ROLE_RESPONSABLE_UNIDAD")
+                        .requestMatchers("/api/solicitudes/unidad").hasAuthority("ROLE_RESPONSABLE_UNIDAD")
+                        .requestMatchers("/api/solicitudes/**").hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
                         .requestMatchers("/api/boletas/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN",
                                 "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD")

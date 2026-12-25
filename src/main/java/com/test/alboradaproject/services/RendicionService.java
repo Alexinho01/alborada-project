@@ -152,7 +152,7 @@ public class RendicionService {
                 "gasto " + gastoId + ", unidad " + unidadId + (aceptar ? "" : ": " + motivo));
     }
 
-    // Desde cuándo se puede revisar está por confirmar: un límite de fecha iría aquí
+    // Se revisa cuando se quiera, mientras el mes no se haya transferido
     private void exigirRevisable(Gasto gasto) {
         if (transferenciaRepo.existsByUnidadIdAndMes(gasto.getUnidad().getId(),
                 YearMonth.from(gasto.getFecha()).toString())) {
@@ -227,7 +227,7 @@ public class RendicionService {
                 transferenciaRepo.findByUnidadIdAndMes(unidad.getId(), mes.toString()).map(this::respuesta)
                         .orElse(null),
                 dinero == null ? null : dinero.recaudado(), dinero == null ? null : dinero.gastado(),
-                dinero == null ? null : dinero.queda());
+                dinero == null ? null : dinero.queda(), dinero == null ? null : dinero.aporte());
     }
 
     private TransferenciaResponse respuesta(Transferencia t) {

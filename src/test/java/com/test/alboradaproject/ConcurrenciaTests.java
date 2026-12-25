@@ -1,5 +1,9 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.domain.entities.Solicitud;
+import com.test.alboradaproject.dto.SolicitudRequest;
+import com.test.alboradaproject.repositories.SolicitudRepository;
+import com.test.alboradaproject.services.SolicitudService;
 import com.test.alboradaproject.domain.entities.Gasto;
 import com.test.alboradaproject.dto.CompraRequest;
 import com.test.alboradaproject.dto.GastoRequest;
@@ -143,6 +147,12 @@ class ConcurrenciaTests {
     private GastoService gastoService;
 
     @Autowired
+    private SolicitudRepository solicitudRepo;
+
+    @Autowired
+    private SolicitudService solicitudService;
+
+    @Autowired
     private PatrullaRepository patrullaRepo;
 
     @Autowired
@@ -206,6 +216,7 @@ class ConcurrenciaTests {
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             asistenciaRepo.deleteAll();
             reunionRepo.deleteAll();
+            solicitudRepo.deleteAll();
             boletaRepo.deleteAll();
             gastoRepo.deleteAll();
             transferenciaRepo.deleteAll();
@@ -724,6 +735,42 @@ class ConcurrenciaTests {
             assertThat(resultados).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
             assertThat(transferido).isEqualTo(4000);
         }
+    }
+
+    @Test
+    void dosAceptacionesALaVezNoPasanLoQueQuedaDelGrupo() throws Exception {
+        prepararRendiciones();
+        // Scouts tiene 6.000 libres, Lobatos nada y el grupo 10.000: a cada una le faltan 8.000
+        Long deScouts = solicitudService.pedir(new SolicitudRequest(BigDecimal.valueOf(14000), "Bus"),
+                usuario.getId(), "ROLE_RESPONSABLE_UNIDAD").id();
+        new TransactionTemplate(transacciones).executeWithoutResult(t -> usuarioRepo.findById(usuario.getId())
+                .orElseThrow().setUnidad(unidadRepo.findByNombre("Lobatos").orElseThrow()));
+        Long deLobatos = solicitudService.pedir(new SolicitudRequest(BigDecimal.valueOf(8000), "Carpa"),
+                usuario.getId(), "ROLE_RESPONSABLE_UNIDAD").id();
+        List<Long> pedidos = List.of(deScouts, deLobatos);
+        demorar("ACEPTAR_SOLICITUD");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            solicitudService.responder(pedidos.get(turno.getAndIncrement()), new RevisionRequest(true, null),
+                    usuario.getId(), "ROLE_TESORERO");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(solicitudRepo.findAll()).filteredOn(s -> s.getEstado() == Solicitud.Estado.ACEPTADA).hasSize(1);
+    }
+
+    @Test
+    void laMismaSolicitudNoSeAceptaDosVeces() throws Exception {
+        prepararRendiciones();
+        Long pedido = solicitudService.pedir(new SolicitudRequest(BigDecimal.valueOf(7000), "Bus"),
+                usuario.getId(), "ROLE_RESPONSABLE_UNIDAD").id();
+        demorar("ACEPTAR_SOLICITUD");
+
+        assertThat(aLaVez(() -> {
+            solicitudService.responder(pedido, new RevisionRequest(true, null), usuario.getId(), "ROLE_TESORERO");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(solicitudRepo.findById(pedido).orElseThrow().getAporte()).isEqualTo(1000);
     }
 
     // Scouts con 10.000, su tesorero y una compra aceptada de abril, ya fuera de plazo

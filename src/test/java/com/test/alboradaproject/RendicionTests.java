@@ -407,6 +407,113 @@ class RendicionTests {
         assertThat(gastoRepo.count()).isEqualTo(2);
     }
 
+    @Test
+    void elGrupoPoneLoQueFaltaYLaTransferenciaLoUsa() throws Exception {
+        elegir(scouts, responsable.getId());
+        comprar(scouts, "Carpas", 12000, "2026-12-05", JPG);
+        long compra = gastoRepo.findAll().getFirst().getId();
+        long rechazada = id(comprar(scouts, "Dulces", 900, "2026-12-05", JPG));
+        revisar(rechazada, false, "No");
+        long pedido = id(pedir(scouts, "5000", "Campamento"));
+
+        String antes = leer(tesorero, "/api/solicitudes");
+        assertThat(JsonPath.<Integer>read(antes, "$[0].tiene")).isEqualTo(10000);
+        assertThat(JsonPath.<Integer>read(antes, "$[0].comprado")).isEqualTo(12000);
+        assertThat(JsonPath.<Integer>read(antes, "$[0].falta")).isEqualTo(7000);
+        revisar(compra, true, null);
+        reloj.fijar("2027-01-08");
+        transferir("2026-12").andExpect(jsonPath("$.detail").value("Supera lo que queda de la unidad"));
+
+        responder(tesorero, pedido, true, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.estado").value("ACEPTADA"))
+                .andExpect(jsonPath("$.aporte").value(7000));
+        responder(tesorero, pedido, true, null).andExpect(status().isConflict());
+        responder(tesorero, pedido, false, "No").andExpect(status().isConflict());
+
+        String planilla = leer(tesorero, "/api/planilla");
+        assertThat(JsonPath.<Integer>read(planilla, "$.dinero.grupo.aportes")).isEqualTo(7000);
+        assertThat(JsonPath.<Integer>read(planilla, "$.dinero.grupo.gastado")).isEqualTo(7000);
+        assertThat(JsonPath.<Integer>read(planilla, "$.dinero.grupo.queda")).isEqualTo(3000);
+        assertThat(JsonPath.<Integer>read(planilla, "$.dinero.formacion.aportes")).isZero();
+        // El gasto del grupo ya no puede usar lo aportado
+        subir(tesorero, "/api/gastos", gasto("GRUPO", "3001", null), JPG).andExpect(status().isConflict());
+
+        transferir("2026-12").andExpect(status().isCreated()).andExpect(jsonPath("$.monto").value(12000));
+        String vista = leer(scouts, "/api/rendiciones/unidad?mes=2026-12");
+        assertThat(JsonPath.<Integer>read(vista, "$.aporte")).isEqualTo(7000);
+        assertThat(JsonPath.<Integer>read(vista, "$.queda")).isEqualTo(5000);
+        assertThat(leer(asistente, "/api/rendiciones/unidad?mes=2026-12")).contains("\"aporte\":null");
+        assertThat(leer(scouts, "/api/solicitudes/unidad")).contains("\"aporte\":7000", "\"tiene\":null");
+
+        assertThat(registro("PEDIR_DINERO")).containsExactly("unidad " + unidadScouts + ", 5000: Campamento");
+        assertThat(registro("ACEPTAR_SOLICITUD"))
+                .containsExactly("unidad " + unidadScouts + ", 5000, pone el grupo 7000");
+        assertThat(JsonPath.<List<String>>read(leer(entrar("jefatura"), "/api/registro-cambios?tipo=DINERO"),
+                "$[*].detalle")).contains("unidad Scouts, 5000: Campamento");
+    }
+
+    @Test
+    void siAlcanzaNoPoneNadaYSiElGrupoNoTieneNoSeAcepta() throws Exception {
+        long alcanza = id(pedir(scouts, "4000", "Sogas"));
+        long mucho = id(pedir(scouts, "20001", "Bus"));
+        responder(tesorero, alcanza, true, null).andExpect(jsonPath("$.aporte").value(0));
+        responder(tesorero, mucho, true, null).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("El grupo no tiene lo que falta: 10001"));
+        responder(tesorero, mucho, false, " ").andExpect(status().isBadRequest());
+        responder(tesorero, mucho, false, "No hay").andExpect(status().isOk())
+                .andExpect(jsonPath("$.aporte").isEmpty());
+        responder(tesorero, -1, true, null).andExpect(status().isNotFound());
+        assertThat(registro("RECHAZAR_SOLICITUD"))
+                .containsExactly("unidad " + unidadScouts + ", 20001: No hay");
+    }
+
+    @Test
+    void laSolicitudSeValidaYCadaUnoVeLoSuyo() throws Exception {
+        for (String[] mala : new String[][]{{"0", "x"}, {"-1", "x"}, {"1.5", "x"}, {"null", "x"},
+                {"100", " "}, {"100", "x".repeat(301)}}) {
+            pedir(scouts, mala[0], mala[1]).andExpect(status().isBadRequest());
+        }
+        long pedido = id(pedir(scouts, "4000", "Sogas"));
+        pedir(scouts, "4000", " Sogas ").andExpect(status().isConflict());
+        pedir(scouts, "4001", "Sogas").andExpect(status().isCreated());
+
+        assertThat(leer(lobatos, "/api/solicitudes/unidad?unidadId=" + unidadScouts)).isEqualTo("[]");
+        MockHttpSession sinUnidad = entrar(usuario("suelto", null, "ROLE_RESPONSABLE_UNIDAD"));
+        pedir(sinUnidad, "1", "x").andExpect(status().isForbidden());
+        mvc.perform(get("/api/solicitudes/unidad").session(sinUnidad)).andExpect(status().isForbidden());
+
+        for (MockHttpSession no : new MockHttpSession[]{asistente, entrar("jefatura"), tesorero,
+                entrar(usuario("apoderada", null, "ROLE_APODERADO")),
+                entrar(usuario("presidenta", null, "ROLE_COMITE")),
+                entrar(usuario("grupo", null, "ROLE_RESPONSABLE_GRUPO"))}) {
+            pedir(no, "1", "x").andExpect(status().isForbidden());
+            mvc.perform(get("/api/solicitudes/unidad").session(no)).andExpect(status().isForbidden());
+        }
+        for (MockHttpSession no : new MockHttpSession[]{scouts, asistente, lobatos,
+                entrar(usuario("apoderada2", null, "ROLE_APODERADO")),
+                entrar(usuario("presidenta2", null, "ROLE_COMITE")),
+                entrar(usuario("grupo2", null, "ROLE_ASISTENTE_GRUPO"))}) {
+            mvc.perform(get("/api/solicitudes").session(no)).andExpect(status().isForbidden());
+            responder(no, pedido, true, null).andExpect(status().isForbidden());
+        }
+        mvc.perform(get("/api/solicitudes")).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/solicitudes/unidad")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/solicitudes").session(scouts)).andExpect(status().isForbidden());
+        mvc.perform(put("/api/solicitudes/" + pedido + "/respuesta").session(tesorero))
+                .andExpect(status().isForbidden());
+    }
+
+    private ResultActions pedir(MockHttpSession sesion, String monto, String motivo) throws Exception {
+        return enviar(sesion, post("/api/solicitudes"),
+                "{\"monto\": %s, \"motivo\": \"%s\"}".formatted(monto, motivo));
+    }
+
+    private ResultActions responder(MockHttpSession sesion, long id, boolean aceptar, String motivo)
+            throws Exception {
+        return enviar(sesion, put("/api/solicitudes/" + id + "/respuesta"), "{\"aceptar\": %s, \"motivo\": %s}"
+                .formatted(aceptar, motivo == null ? null : "\"" + motivo + "\""));
+    }
+
     private ResultActions comprar(MockHttpSession sesion, String que, int monto, String fecha, byte[] boleta)
             throws Exception {
         return subir(sesion, "/api/rendiciones/compras", datos(que, "Para la unidad", "" + monto, fecha), boleta);

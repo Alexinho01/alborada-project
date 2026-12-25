@@ -8,6 +8,7 @@ import com.test.alboradaproject.dto.PlanillaResponse.Reparto;
 import com.test.alboradaproject.dto.UnidadTotal;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.GastoRepository;
+import com.test.alboradaproject.repositories.SolicitudRepository;
 import com.test.alboradaproject.repositories.TransferenciaRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -38,11 +39,15 @@ public class DineroService {
     @Autowired
     private TransferenciaRepository transferenciaRepo;
 
+    @Autowired
+    private SolicitudRepository solicitudRepo;
+
     public DineroResponse calcular() {
         Map<Long, BigDecimal> cuotas = deudaRepo.cuotasPagadasPorUnidad().stream()
                 .collect(Collectors.toMap(UnidadTotal::unidadId, UnidadTotal::total));
         long grupo = deudaRepo.obligatorioPagado().longValue();
         long formacion = 0;
+        long aportes = 0;
         List<DineroResponse.Unidad> unidades = new ArrayList<>();
         for (Unidad unidad : unidadRepo.findAll(Sort.by("id"))) {
             Reparto reparto = PlanillaService.repartir(unidad.getNombre(),
@@ -51,11 +56,13 @@ public class DineroService {
             formacion += reparto.formacion().longValue();
             long recaudado = reparto.parteUnidad().longValue();
             long gastado = transferenciaRepo.transferido(unidad.getId());
+            long aporte = solicitudRepo.aportado(unidad.getId());
+            aportes += aporte;
             unidades.add(new DineroResponse.Unidad(unidad.getId(), unidad.getNombre(), recaudado, gastado,
-                    recaudado - gastado));
+                    recaudado + aporte - gastado, aporte));
         }
-        return new DineroResponse(CajaResponse.de(grupo, gastoRepo.gastado(SaleDe.GRUPO)),
-                CajaResponse.de(formacion, gastoRepo.gastado(SaleDe.FORMACION)), unidades);
+        return new DineroResponse(CajaResponse.de(grupo, gastoRepo.gastado(SaleDe.GRUPO), aportes),
+                CajaResponse.de(formacion, gastoRepo.gastado(SaleDe.FORMACION), 0), unidades);
     }
 
     public DineroResponse.Unidad deUnidad(Long unidadId) {
