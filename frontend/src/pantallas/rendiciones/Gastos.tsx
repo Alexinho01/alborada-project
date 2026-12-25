@@ -17,7 +17,7 @@ export interface Gasto {
   fecha: string
   que: string
   monto: number
-  saleDe: 'GRUPO' | 'FORMACION'
+  saleDe: 'GRUPO' | 'FORMACION' | 'COBRO'
   estado: 'ACEPTADO' | 'ANULADO'
   motivo: string | null
 }
@@ -28,7 +28,7 @@ export interface LoGastado {
   gastos: Gasto[]
 }
 
-const de = { GRUPO: 'Grupo', FORMACION: 'Formación' }
+const de = { GRUPO: 'Grupo', FORMACION: 'Formación', COBRO: 'Campamento' }
 
 function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void }) {
   const [ver, setVer] = useState('')
@@ -67,7 +67,7 @@ function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void
             <div className="t">
               <b>{g.que}</b>
               <span className="s">
-                {fechaBreve(g.fecha, anio)}, sale de {de[g.saleDe].toLowerCase()}
+                {fechaBreve(g.fecha, anio)}, {g.saleDe === 'COBRO' ? 'de un campamento' : `sale de ${de[g.saleDe].toLowerCase()}`}
               </span>
               {g.estado === 'ANULADO' && <span className="s">Anulado: {g.motivo}</span>}
             </div>
@@ -102,7 +102,7 @@ export default function Gastos() {
       {anulando && (
         <DialogoMotivo
           titulo="¿Anular este gasto?"
-          texto={`${anulando.que}, ${monto(anulando.monto)}. El dinero vuelve a ${anulando.saleDe === 'GRUPO' ? 'lo del grupo' : 'formación'}.`}
+          texto={`${anulando.que}, ${monto(anulando.monto)}. ${anulando.saleDe === 'COBRO' ? 'Queda anotado como anulado en su campamento.' : `El dinero vuelve a ${anulando.saleDe === 'GRUPO' ? 'lo del grupo' : 'formación'}.`}`}
           accion="Anular"
           maximo={300}
           enviar={(motivo) =>

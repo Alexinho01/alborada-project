@@ -6,6 +6,7 @@ import Tope from '../../componentes/Tope'
 import { cuantos, deGrupo, type Atrasado } from '../../dirigentes'
 import { fechaBreve, hoyEnChile, monto } from '../../formato'
 import { unidades } from '../../tema/unidades'
+import { falta } from '../../resumen'
 import type { Sesion } from '../../tipos'
 import { useCarga } from '../../useCarga'
 import '../../dirigentes.css'
@@ -64,7 +65,7 @@ export default function Atrasados({ sesion }: { sesion: Sesion }) {
                           {d.motivo}
                           <span className="s">Plazo: {fechaBreve(d.vence, anio)}</span>
                         </span>
-                        <b>{monto(d.monto)}</b>
+                        <b>{monto(falta(d))}</b>
                       </div>
                     ))}
                     <div className="li">

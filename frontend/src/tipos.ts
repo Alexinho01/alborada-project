@@ -24,6 +24,9 @@ export interface Deuda {
   motivo: string
   mes: string | null
   monto: number
+  // Lo pagado de a poco en un campamento
+  abonado?: number
+  campamentoId?: number | null
   estado: 'PENDIENTE' | 'PAGADO' | 'ANULADA' | 'VENCIDA'
   vence: string
   atrasada: boolean

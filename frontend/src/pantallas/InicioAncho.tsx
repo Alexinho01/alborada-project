@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { Link } from '@astryxdesign/core/Link'
 import { MediaTheme } from '@astryxdesign/core/theme'
+import MisCampamentos from '../componentes/campamentos/MisCampamentos'
 import ConPersonas from '../componentes/ConPersonas'
 import Franja from '../componentes/Franja'
 import ListaPorPagar from '../componentes/ListaPorPagar'
@@ -9,7 +10,7 @@ import { useApoderado } from '../componentes/MarcoApoderado'
 import SeccionNoticias from '../componentes/SeccionNoticias'
 import TablaCuotas from '../componentes/TablaCuotas'
 import { fecha, fechaBreve, monto } from '../formato'
-import { estadoDeCuenta, historial, mesEnChile, nombreCorto, queSePago, quienDebe, type ConDeudas } from '../resumen'
+import { deQuien, estadoDeCuenta, historial, mesEnChile, nombreCorto, queSePago, quienDebe, type ConDeudas } from '../resumen'
 import banderas from '../tema/banderas.jpg'
 import { useTitulo } from '../useTitulo'
 
@@ -22,7 +23,7 @@ function Portada({ personas, nombre, anio }: { personas: ConDeudas[]; nombre: st
   function apoyo() {
     if (tipo === 'atrasado') return quienDebe(personas, anio)
     if (tipo === 'porPagar') {
-      const quien = personas.filter((p) => estadoDeCuenta(p.deudas).plazo === plazo).map((p) => nombreCorto(p, personas))
+      const quien = personas.filter((p) => estadoDeCuenta(p.deudas).plazo === plazo).map((p) => deQuien(nombreCorto(p, personas)))
       return `El plazo más cercano es el ${fecha(plazo)}, de ${new Intl.ListFormat('es-CL').format(quien)}.`
     }
     return ultimo && `El último pago fue de ${monto(ultimo.total)}, el ${fecha(ultimo.fechaPago)}.`
@@ -78,14 +79,18 @@ export default function InicioAncho() {
       )}
     >
       {/* En Inicio se ven siempre todos: el filtro vive en Pagos */}
-      {(_, todas) => {
-        const pagos = historial(todas)
-        const { tipo, total } = estadoDeCuenta(todas.flatMap((p) => p.deudas))
+      {(_, todas, conPropio) => {
+        const cuentas = conPropio(todas)
+        const pagos = historial(cuentas)
+        const { tipo, total } = estadoDeCuenta(cuentas.flatMap((p) => p.deudas))
         return (
           <>
-            <Portada personas={todas} nombre={nombre} anio={anio} />
+            <Portada personas={cuentas} nombre={nombre} anio={anio} />
             <SeccionNoticias ancha />
             <TablaCuotas personas={todas} hoy={hoy} />
+            <div className="pc-sec">
+              <MisCampamentos personas={todas} />
+            </div>
             <div className="pc-sec pc-dos">
               <section>
                 <div className="pc-cab">
@@ -95,7 +100,7 @@ export default function InicioAncho() {
                   <p className="pc-vacio">No hay nada pendiente.</p>
                 ) : (
                   <>
-                    <ListaPorPagar personas={todas} anio={anio} />
+                    <ListaPorPagar personas={cuentas} anio={anio} />
                     <p className="pc-total">
                       <span>Total</span>
                       <span>{monto(total)}</span>

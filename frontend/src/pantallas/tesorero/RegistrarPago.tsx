@@ -12,7 +12,7 @@ import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, mesSolo, monto } from '../../formato'
 import UsarSaldo from '../../componentes/tesorero/UsarSaldo'
 import { clave, mediosDirectos, nombreMedio, porPagar, sumar, type MedioDirecto, type Persona, type Planilla } from '../../planilla'
-import { concepto, suma } from '../../resumen'
+import { concepto, falta as faltaDe, sumaFalta } from '../../resumen'
 import type { Deuda } from '../../tipos'
 import { sinTildes } from '../../palabras'
 import { useCarga } from '../../useCarga'
@@ -112,7 +112,7 @@ function Forma({ persona, deudas, valores, marcada, saldos, recargar }: FormaPro
   const porCrear = (ultimo: string) => adelantables.filter((m) => m <= ultimo && !vigentes.some((d) => d.mes === m))
 
   const marcadas = pendientes.filter((d) => elegidas.has(d.id))
-  const total = suma(marcadas) + sumar(porCrear(hasta).map(valorDe))
+  const total = sumaFalta(marcadas) + sumar(porCrear(hasta).map(valorDe))
   const cuantas = marcadas.length + porCrear(hasta).length
   const de = saldos.find((s) => s.beneficiarioId === (elegido ?? persona.beneficiarioId))
   const usado = Math.min(de?.saldo ?? 0, total)
@@ -176,8 +176,8 @@ function Forma({ persona, deudas, valores, marcada, saldos, recargar }: FormaPro
             <ul className="opciones" aria-labelledby="que-paga">
               {pendientes.map((d) => (
                 <li key={d.id}>
-                  <CheckboxInput label={concepto(d, anio)} description={`${d.atrasada ? 'Atrasada. ' : ''}Plazo: ${fechaBreve(d.vence, anio)}`} value={elegidas.has(d.id)} onChange={(si) => marcar(d, si)} />
-                  <b>{monto(d.monto)}</b>
+                  <CheckboxInput label={concepto(d, anio)} description={`${d.atrasada ? 'Atrasada. ' : ''}Plazo: ${fechaBreve(d.vence, anio)}${d.abonado ? `. Lleva ${monto(d.abonado)} de ${monto(d.monto)}` : ''}`} value={elegidas.has(d.id)} onChange={(si) => marcar(d, si)} />
+                  <b>{monto(faltaDe(d))}</b>
                 </li>
               ))}
             </ul>

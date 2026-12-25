@@ -1,4 +1,5 @@
 import { fechaBreve, hoyEnChile, monto } from '../../formato'
+import { falta as faltaDe, sumaFalta } from '../../resumen'
 import type { Deuda } from '../../tipos'
 import { useCarga } from '../../useCarga'
 import { Cargando, Fallo } from '../Estados'
@@ -20,7 +21,7 @@ export default function CobrosFicha({ id }: { id: number }) {
           <span className="s">
             {falta.length ? (
               <>
-                Por pagar: <b className={falta.some((d) => d.atrasada) ? 'rojo' : undefined}>{monto(falta.reduce((s, d) => s + d.monto, 0))}</b>
+                Por pagar: <b className={falta.some((d) => d.atrasada) ? 'rojo' : undefined}>{monto(sumaFalta(falta))}</b>
               </>
             ) : (
               'Al día'
@@ -44,7 +45,7 @@ export default function CobrosFicha({ id }: { id: number }) {
                 <span className="s">Plazo: {fechaBreve(d.vence, hoy.slice(0, 4))}</span>
               </span>
               <span className="est">
-                <b>{monto(d.monto)}</b>
+                <b>{monto(d.estado === 'PENDIENTE' ? faltaDe(d) : d.monto)}</b>
                 <span className={clase}>{texto}</span>
               </span>
             </div>

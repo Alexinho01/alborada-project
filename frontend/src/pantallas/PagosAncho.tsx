@@ -1,5 +1,6 @@
 import { Button } from '@astryxdesign/core/Button'
 import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } from '@astryxdesign/core/Table'
+import MisCampamentos from '../componentes/campamentos/MisCampamentos'
 import ConPersonas from '../componentes/ConPersonas'
 import Franja from '../componentes/Franja'
 import ListaPorPagar from '../componentes/ListaPorPagar'
@@ -60,13 +61,15 @@ export default function PagosAncho() {
         <Filtro />
       </Franja>
       <ConPersonas envolver={(estado) => <div className="pc-sec">{estado}</div>}>
-        {(vistas, todas) => {
-          const pagos = historial(vistas)
-          const { tipo, total } = estadoDeCuenta(vistas.flatMap((p) => p.deudas))
+        {(vistas, todas, conPropio) => {
+          const cuentas = conPropio(vistas)
+          const pagos = historial(cuentas)
+          const { tipo, total } = estadoDeCuenta(cuentas.flatMap((p) => p.deudas))
           const delAnio = pagos.filter((p) => p.fechaPago.startsWith(anio)).flatMap((p) => p.deudas)
           return (
             <div className="pc-sec pc-pagos">
               <div>
+                <MisCampamentos personas={vistas} />
                 <SaldoAFavor personas={vistas} />
                 <div className="pc-cab">
                   <h2>Lo que has pagado</h2>
@@ -88,7 +91,7 @@ export default function PagosAncho() {
                 ) : (
                   <>
                     <p className="pc-panel-monto">{monto(total)}</p>
-                    <ListaPorPagar personas={vistas} anio={anio} enPanel />
+                    <ListaPorPagar personas={cuentas} anio={anio} enPanel />
                   </>
                 )}
               </aside>

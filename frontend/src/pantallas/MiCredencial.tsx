@@ -29,7 +29,8 @@ function Vista({ datos, error, reintentar, children }: ReturnType<typeof useCarg
 }
 
 export default function MiCredencial() {
-  return <Vista {...useCarga<Deuda[]>('/api/mis-deudas')} />
+  const carga = useCarga<Deuda[]>('/api/mis-deudas')
+  return <Vista {...carga} datos={carga.datos?.filter((d) => d.tipo === 'REGISTRO')} />
 }
 
 export function MiCredencialApoderado() {

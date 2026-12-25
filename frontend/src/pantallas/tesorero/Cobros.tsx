@@ -78,12 +78,20 @@ export default function Cobros() {
                     <td>
                       {!c.anulado && (
                         <span className="acc">
-                          <Link className="lk" to={`/cobros/${c.id}/corregir`} aria-label={`Corregir ${c.motivo}`}>
-                            Corregir
-                          </Link>
-                          <button type="button" className="lk" onClick={() => setAnulando(c)} aria-label={`Anular ${c.motivo}`}>
-                            Anular
-                          </button>
+                          {c.campamento ? (
+                            <Link className="lk" to={`/campamentos/${c.id}`} aria-label={`Ver el campamento ${c.motivo}`}>
+                              Ver campamento
+                            </Link>
+                          ) : (
+                            <>
+                              <Link className="lk" to={`/cobros/${c.id}/corregir`} aria-label={`Corregir ${c.motivo}`}>
+                                Corregir
+                              </Link>
+                              <button type="button" className="lk" onClick={() => setAnulando(c)} aria-label={`Anular ${c.motivo}`}>
+                                Anular
+                              </button>
+                            </>
+                          )}
                         </span>
                       )}
                     </td>

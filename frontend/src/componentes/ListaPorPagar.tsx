@@ -1,7 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { fechaBreve, monto } from '../formato'
-import { concepto, type ConDeudas } from '../resumen'
+import { concepto, falta, type ConDeudas } from '../resumen'
 
 // Lo pendiente de todos, por plazo. En el panel de Pagos el plazo va bajo el nombre
 export default function ListaPorPagar({ personas, anio, enPanel }: { personas: ConDeudas[]; anio: string; enPanel?: boolean }) {
@@ -22,10 +23,16 @@ export default function ListaPorPagar({ personas, anio, enPanel }: { personas: C
               <span>
                 <b>{concepto(d, anio)}</b>
                 <span className="pc-nota">{persona.nombre}</span>
+                {!!d.abonado && <span className="pc-nota">Llevas {monto(d.abonado)} de {monto(d.monto)}</span>}
+                {d.campamentoId && (
+                  <Link className="pc-ver" to={`/campamentos/${d.campamentoId}/costos`}>
+                    Ver en qué se usa
+                  </Link>
+                )}
                 {enPanel && plazo}
               </span>
               <span>
-                {monto(d.monto)}
+                {monto(falta(d))}
                 {!enPanel && plazo}
               </span>
             </li>

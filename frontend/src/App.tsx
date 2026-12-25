@@ -33,6 +33,11 @@ const EditarBeneficio = lazy(() => import('./pantallas/tesorero/EditarBeneficio'
 const AnotarVentas = lazy(() => import('./pantallas/tesorero/AnotarVentas'))
 const CargarSaldo = lazy(() => import('./pantallas/tesorero/CargarSaldo'))
 
+const Campamentos = lazy(() => import('./pantallas/campamentos/Lista'))
+const EditarCampamento = lazy(() => import('./pantallas/campamentos/Editar'))
+const VerCampamento = lazy(() => import('./pantallas/campamentos/Ver'))
+const CostosCampamento = lazy(() => import('./pantallas/campamentos/Costos'))
+
 const InicioAdmin = lazy(() => import('./pantallas/admin/Inicio'))
 const Cuentas = lazy(() => import('./pantallas/admin/Cuentas'))
 const CrearCuenta = lazy(() => import('./pantallas/admin/CrearCuenta'))
@@ -178,6 +183,11 @@ export default function App() {
         <Route path="/cobros" element={soloTesorero(<Cobros />)} />
         <Route path="/cobros/nuevo" element={soloTesorero(<EditarCobro />)} />
         <Route path="/cobros/:id/corregir" element={soloTesorero(<EditarCobro />)} />
+        <Route path="/campamentos" element={soloTesorero(<Campamentos />)} />
+        <Route path="/campamentos/nuevo" element={soloTesorero(<EditarCampamento />)} />
+        <Route path="/campamentos/:id" element={soloTesorero(<VerCampamento />)} />
+        <Route path="/campamentos/:id/editar" element={soloTesorero(<EditarCampamento />)} />
+        <Route path="/campamentos/:id/costos" element={soloApoderado(<CostosCampamento />)} />
         <Route path="/beneficios" element={soloTesorero(<Beneficios />)} />
         <Route path="/beneficios/nuevo" element={soloTesorero(<EditarBeneficio />)} />
         <Route path="/beneficios/:id" element={soloTesorero(<AnotarVentas />)} />

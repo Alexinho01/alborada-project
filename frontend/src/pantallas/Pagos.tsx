@@ -7,6 +7,7 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { VStack } from '@astryxdesign/core/Layout'
 import { List, ListItem } from '@astryxdesign/core/List'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import MisCampamentos from '../componentes/campamentos/MisCampamentos'
 import ConPersonas from '../componentes/ConPersonas'
 import { Exclamacion, Visto } from '../componentes/Iconos'
 import ListaDeudas from '../componentes/ListaDeudas'
@@ -157,9 +158,10 @@ export default function Pagos() {
   return (
     <Pagina titulo="Pagos">
       <ConPersonas>
-        {(vistas, todas) => {
-          const { tipo, total, atrasadas, plazo } = estadoDeCuenta(vistas.flatMap((p) => p.deudas))
-          const pagos = historial(vistas)
+        {(vistas, todas, conPropio) => {
+          const cuentas = conPropio(vistas)
+          const { tipo, total, atrasadas, plazo } = estadoDeCuenta(cuentas.flatMap((p) => p.deudas))
+          const pagos = historial(cuentas)
           return (
             <>
               <Grid columns={2} gap={3}>
@@ -178,8 +180,9 @@ export default function Pagos() {
                 <Cuotas key={p.id} deudas={p.deudas} nombre={nombreCorto(p, todas)} />
               ))}
               <Seccion titulo="Por pagar" ref={porPagar}>
-                <PorPagar vistas={vistas} />
+                <PorPagar vistas={cuentas} />
               </Seccion>
+              <MisCampamentos personas={vistas} />
               <SaldoAFavor personas={vistas} />
               {pagos.length > 0 && (
                 <Seccion titulo="Historial" ref={anteriores}>

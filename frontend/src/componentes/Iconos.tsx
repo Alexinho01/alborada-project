@@ -55,6 +55,7 @@ export const Ajustes = trazo(
   </>,
 )
 export const Lineas = trazo(<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" />)
+export const Carpa = trazo(<path d="M12 4 3 20h18zM12 11l-4 9M12 11l4 9" />)
 export const Bolsa = trazo(<path d="M4 8h16l-1 12H5zM9 11V6a3 3 0 0 1 6 0v5" />)
 export const Cartera = trazo(<path d="M4 7h13a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3H4zM4 7l10-4v4M15 13.500h5" />)
 export const Rayas = trazo(<path d="M5 7h14M5 12h14M5 17h14" />)

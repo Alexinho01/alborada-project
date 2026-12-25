@@ -25,6 +25,7 @@
 .pc :where(p, ul, dl, dd) { margin: 0; padding: 0; line-height: 1.5; }
 .pc-nota { display: block; line-height: 1.5; font-size: 0.875rem; color: var(--color-text-secondary); }
 .pc-atrasada { display: block; line-height: 1.5; font-size: 0.875rem; font-weight: 700; color: var(--color-text-error); }
+.pc-ver { display: inline-flex; align-items: center; min-height: 44px; color: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .pc-saltar { position: absolute; left: -999px; }
 .pc-saltar:focus { left: 8px; top: 8px; z-index: 1; padding: 8px 12px; background: var(--color-background-surface); }
 

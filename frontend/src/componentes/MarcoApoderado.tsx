@@ -10,7 +10,7 @@ import { Text } from '@astryxdesign/core/Text'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import { TopNav } from '@astryxdesign/core/TopNav'
 import { api } from '../api'
-import type { ConDeudas } from '../resumen'
+import { PROPIO, type ConDeudas } from '../resumen'
 import insignia from '../tema/insignia.png'
 import type { Beneficiario, Deuda, Sesion } from '../tipos'
 import { useCarga } from '../useCarga'
@@ -26,11 +26,20 @@ async function pedirPersonas(): Promise<ConDeudas[]> {
 
 function useDatos(sesion: Sesion, cambiar: (sesion: Sesion | null) => void) {
   const personas = useCarga(pedirPersonas)
-  const credencial = useCarga<Deuda[]>('/api/mis-deudas')
+  const mias = useCarga<Deuda[]>('/api/mis-deudas')
+  // También llega el campamento de quien va; la credencial es solo la suya
+  const credencial = { ...mias, datos: mias.datos?.filter((d) => d.tipo === 'REGISTRO') }
+  const propias = mias.datos?.filter((d) => d.tipo !== 'REGISTRO') ?? []
+  // Para lo que se debe y se ha pagado: lo propio cuenta como una persona más
+  const conPropio = (lista: ConDeudas[]): ConDeudas[] => {
+    const deudas = propias.filter((d) => d.estado !== 'ANULADA')
+    if (!deudas.length) return lista
+    return [...lista, { id: 0, nombre: PROPIO, unidad: '', activo: true, credencialPagada: true, deudaPendiente: null, deudas }]
+  }
   const [elegido, elegir] = useState<number | null>(null)
   const unica = personas.datos?.length === 1 ? personas.datos[0] : undefined
   const persona = unica ?? personas.datos?.find((p) => p.id === elegido)
-  return { sesion, cambiar, personas, credencial, persona, elegir, vistas: persona ? [persona] : (personas.datos ?? []) }
+  return { sesion, cambiar, personas, credencial, propias, mias, conPropio, persona, elegir, vistas: persona ? [persona] : (personas.datos ?? []) }
 }
 
 const Datos = createContext<ReturnType<typeof useDatos> | null>(null)

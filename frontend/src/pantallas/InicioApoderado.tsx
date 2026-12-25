@@ -6,6 +6,7 @@ import { ClickableCard } from '@astryxdesign/core/ClickableCard'
 import { Icon } from '@astryxdesign/core/Icon'
 import { HStack, StackItem, VStack } from '@astryxdesign/core/Layout'
 import { Heading, Text } from '@astryxdesign/core/Text'
+import MisCampamentos from '../componentes/campamentos/MisCampamentos'
 import ConPersonas from '../componentes/ConPersonas'
 import { Exclamacion, Visto } from '../componentes/Iconos'
 import { useApoderado } from '../componentes/MarcoApoderado'
@@ -13,7 +14,7 @@ import Pagina from '../componentes/Pagina'
 import SeccionNoticias from '../componentes/SeccionNoticias'
 import Unidad from '../componentes/Unidad'
 import { fecha, monto } from '../formato'
-import { cuantasAtrasadas, estadoDeCuenta, etiquetaDeCuenta, historial, nombreCorto, type ConDeudas } from '../resumen'
+import { cuantasAtrasadas, deQuien, estadoDeCuenta, etiquetaDeCuenta, historial, nombreCorto, tiene, type ConDeudas } from '../resumen'
 
 const colores = {
   atrasado: ['var(--color-error-muted)', 'var(--color-on-error-muted)'],
@@ -31,11 +32,11 @@ function Estado({ vistas, todas }: { vistas: ConDeudas[]; todas: ConDeudas[] }) 
       return vistas
         .map((p) => ({ p, atrasadas: estadoDeCuenta(p.deudas).atrasadas }))
         .filter(({ atrasadas }) => atrasadas.length)
-        .map(({ p, atrasadas }) => `${nombreCorto(p, todas)} tiene ${cuantasAtrasadas(atrasadas)}.`)
+        .map(({ p, atrasadas }) => `${tiene(nombreCorto(p, todas))} ${cuantasAtrasadas(atrasadas)}.`)
         .join(' ')
     }
     if (tipo === 'porPagar') {
-      const quien = vistas.filter((p) => estadoDeCuenta(p.deudas).plazo === plazo).map((p) => nombreCorto(p, todas))
+      const quien = vistas.filter((p) => estadoDeCuenta(p.deudas).plazo === plazo).map((p) => deQuien(nombreCorto(p, todas)))
       return `El plazo más cercano es el ${fecha(plazo)}, de ${new Intl.ListFormat('es-CL').format(quien)}.`
     }
     const ultimo = historial(vistas)[0]
@@ -111,9 +112,10 @@ export default function InicioApoderado() {
   return (
     <Pagina titulo="Inicio" sinTitulo>
       <ConPersonas>
-        {(vistas, todas) => (
+        {(vistas, todas, conPropio) => (
           <>
-            <Estado vistas={vistas} todas={todas} />
+            <Estado vistas={conPropio(vistas)} todas={todas} />
+            <MisCampamentos personas={vistas} />
             <SeccionNoticias />
             <Heading level={2}>Mis beneficiarios</Heading>
             {vistas.map((p) => (

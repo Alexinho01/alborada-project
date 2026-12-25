@@ -12,7 +12,7 @@ import { esDirigente, veAtrasados, deUnidad } from '../dirigentes'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta, Lineas, Persona, Bolsa, Cartera } from './Iconos'
+import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta, Lineas, Persona, Bolsa, Cartera, Carpa } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
@@ -47,6 +47,7 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
     { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
     { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },
     { ruta: '/beneficios', nombre: 'Beneficios', icono: Entrada },
+    { ruta: '/campamentos', nombre: 'Campamentos', icono: Carpa },
     rendiciones,
     { ruta: '/gastos', nombre: 'Gastos', icono: Cartera },
     { ruta: '/valores', nombre: 'Valores', icono: Ajustes },

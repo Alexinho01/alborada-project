@@ -1,5 +1,5 @@
 // Las formas y las sumas de la planilla del tesorero. El reparto viene calculado del servidor
-import { suma } from './resumen'
+import { suma, sumaFalta } from './resumen'
 import type { Deuda } from './tipos'
 
 // Con qué paga alguien en el momento; SALDO lo pone el servidor cuando el saldo cubre todo
@@ -14,6 +14,7 @@ export interface DeudaPlanilla {
   mes: string | null
   cobroId: number | null
   monto: number
+  abonado?: number
   estado: Deuda['estado']
   atrasada: boolean
   medio?: Medio | null
@@ -68,6 +69,7 @@ export interface Cobro {
   pagadas: number
   anulado: boolean
   beneficio: boolean
+  campamento?: boolean
 }
 
 export interface PagoHecho {
@@ -86,8 +88,8 @@ export interface PagoHecho {
 export const clave = (p: Persona) => (p.beneficiarioId ? `beneficiario=${p.beneficiarioId}` : `usuario=${p.usuarioId}`)
 
 export const deudasDe = (personas: Persona[]) => personas.flatMap((p) => p.deudas)
-export const pagado = (deudas: DeudaPlanilla[]) => suma(deudas.filter((d) => d.estado === 'PAGADO'))
-export const porPagar = (deudas: DeudaPlanilla[]) => suma(deudas.filter((d) => d.estado === 'PENDIENTE'))
+export const pagado = (deudas: DeudaPlanilla[]) => suma(deudas.map((d) => ({ monto: d.estado === 'PAGADO' ? d.monto : (d.abonado ?? 0) })))
+export const porPagar = (deudas: DeudaPlanilla[]) => sumaFalta(deudas.filter((d) => d.estado === 'PENDIENTE'))
 export const sumar = (valores: number[]) => valores.reduce((a, b) => a + b, 0)
 
 export function sumarReparto(filas: Reparto[]) {

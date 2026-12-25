@@ -4,6 +4,12 @@ import type { Beneficiario, Deuda } from './tipos'
 
 export type ConDeudas = Beneficiario & { deudas: Deuda[] }
 
+// Quien mira, cuando también va al campamento
+export const PROPIO = 'Tú'
+export const tiene = (nombre: string) => (nombre === PROPIO ? 'Tienes' : `${nombre} tiene`)
+// Para "El plazo más cercano es el..., de"
+export const deQuien = (nombre: string) => (nombre === PROPIO ? 'tu campamento' : nombre)
+
 export interface Pago {
   persona: ConDeudas
   fechaPago: string
@@ -14,12 +20,16 @@ export interface Pago {
 // En centavos, para que la suma no arrastre decimales
 export const suma = (deudas: { monto: number }[]) => deudas.reduce((total, d) => total + Math.round(d.monto * 100), 0) / 100
 
+// Lo que queda por pagar de una deuda
+export const falta = (d: { monto: number; abonado?: number }) => d.monto - (d.abonado ?? 0)
+export const sumaFalta = (deudas: { monto: number; abonado?: number }[]) => suma(deudas.map((d) => ({ monto: falta(d) })))
+
 export function estadoDeCuenta(deudas: Deuda[]) {
   const pendientes = deudas.filter((d) => d.estado === 'PENDIENTE')
   const atrasadas = pendientes.filter((d) => d.atrasada)
   return {
     tipo: atrasadas.length ? 'atrasado' : pendientes.length ? 'porPagar' : 'alDia',
-    total: suma(pendientes),
+    total: sumaFalta(pendientes),
     atrasadas,
     // El más cercano
     plazo: pendientes.map((d) => d.vence).sort()[0],
@@ -125,15 +135,15 @@ export function quienDebe(personas: ConDeudas[], anioActual: string) {
     .map((p) => ({ nombre: nombreCorto(p, personas), atrasadas: estadoDeCuenta(p.deudas).atrasadas }))
     .filter((x) => x.atrasadas.length)
   const lista = new Intl.ListFormat('es-CL')
-  if (deben.length > 2) return `${lista.format(deben.map((x) => x.nombre))} tienen ${cuantasAtrasadas(deben.flatMap((x) => x.atrasadas))}.`
+  if (deben.length > 2 && !deben.some((x) => x.nombre === PROPIO)) return `${lista.format(deben.map((x) => x.nombre))} tienen ${cuantasAtrasadas(deben.flatMap((x) => x.atrasadas))}.`
   return deben
     .map(({ nombre, atrasadas }) => {
       if (atrasadas.length > 3 || !atrasadas.every((d) => d.tipo === 'CUOTA_MENSUAL' && d.mes)) {
-        return `${nombre} tiene ${cuantasAtrasadas(atrasadas)}.`
+        return `${tiene(nombre)} ${cuantasAtrasadas(atrasadas)}.`
       }
       const meses = atrasadas.map((d) => d.mes!).sort()
       const textos = meses.map((m) => (m.startsWith(anioActual) ? mesSolo(m) : mes(m)))
-      return `${nombre} tiene ${meses.length === 1 ? 'atrasada la cuota' : 'atrasadas las cuotas'} de ${lista.format(textos)}.`
+      return `${tiene(nombre)} ${meses.length === 1 ? 'atrasada la cuota' : 'atrasadas las cuotas'} de ${lista.format(textos)}.`
     })
     .join(' ')
 }
