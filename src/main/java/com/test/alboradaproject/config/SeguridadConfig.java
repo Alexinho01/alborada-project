@@ -33,6 +33,14 @@ public class SeguridadConfig {
                         // Lo único que abre el rol del comité: su sesión, los eventos y su propia credencial
                         .requestMatchers("/api/sesion/**", "/api/eventos/**", "/api/mis-deudas").authenticated()
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
+                        .requestMatchers("/api/rendiciones/tesorero-unidad").hasAuthority("ROLE_RESPONSABLE_UNIDAD")
+                        .requestMatchers("/api/rendiciones/unidad", "/api/rendiciones/compras")
+                        .hasAnyAuthority("ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD")
+                        .requestMatchers("/api/rendiciones/**", "/api/gastos/**")
+                        .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
+                        .requestMatchers("/api/boletas/**")
+                        .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN",
+                                "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD")
                         .requestMatchers(HttpMethod.GET, "/api/valores")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN", "ROLE_RESPONSABLE_GRUPO")
                         .requestMatchers("/api/valores/**", "/api/credenciales/**", "/api/pagos/**",

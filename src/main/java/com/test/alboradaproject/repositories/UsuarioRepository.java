@@ -35,6 +35,15 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<Long> idsDirigentesActivos();
 
     @Query("""
+            select new com.test.alboradaproject.dto.OpcionResponse(u.id, u.nombre)
+            from Usuario u
+            where u.activo = true and u.unidad.id = :unidadId
+              and exists (select 1 from u.roles r
+                          where r.nombre in ('ROLE_RESPONSABLE_UNIDAD', 'ROLE_ASISTENTE_UNIDAD'))
+            order by u.nombre, u.id""")
+    List<OpcionResponse> dirigentesDe(Long unidadId);
+
+    @Query("""
             select new com.test.alboradaproject.dto.CuentaFila(u.id, u.nombre, u.activo, un.nombre, r.nombre)
             from Usuario u left join u.unidad un left join u.roles r
             where u.id in :ids""")

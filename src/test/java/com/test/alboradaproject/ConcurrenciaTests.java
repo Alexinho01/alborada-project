@@ -1,5 +1,12 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.domain.entities.Gasto;
+import com.test.alboradaproject.dto.CompraRequest;
+import com.test.alboradaproject.dto.GastoRequest;
+import com.test.alboradaproject.dto.RevisionRequest;
+import com.test.alboradaproject.services.RendicionService;
+import com.test.alboradaproject.services.GastoService;
+import org.springframework.mock.web.MockMultipartFile;
 import com.test.alboradaproject.domain.entities.Asistencia;
 import com.test.alboradaproject.domain.entities.Deuda;
 import com.test.alboradaproject.domain.entities.Patrulla;
@@ -121,6 +128,21 @@ class ConcurrenciaTests {
     private AsistenciaService asistenciaService;
 
     @Autowired
+    private BoletaRepository boletaRepo;
+
+    @Autowired
+    private GastoRepository gastoRepo;
+
+    @Autowired
+    private TransferenciaRepository transferenciaRepo;
+
+    @Autowired
+    private RendicionService rendicionService;
+
+    @Autowired
+    private GastoService gastoService;
+
+    @Autowired
     private PatrullaRepository patrullaRepo;
 
     @Autowired
@@ -184,6 +206,10 @@ class ConcurrenciaTests {
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
             asistenciaRepo.deleteAll();
             reunionRepo.deleteAll();
+            boletaRepo.deleteAll();
+            gastoRepo.deleteAll();
+            transferenciaRepo.deleteAll();
+            unidadRepo.findAll().forEach(u -> u.setTesorero(null));
             movimientoRepo.deleteAll();
             cobroRepo.deleteAll();
             noticiaRepo.deleteAll(noticiaRepo.findAll().stream()
@@ -645,6 +671,89 @@ class ConcurrenciaTests {
         } finally {
             tx.executeWithoutResult(t -> usuarioRepo.findAllById(previos).forEach(u -> u.setActivo(true)));
         }
+    }
+
+    @Test
+    void dosTransferenciasDelMismoMesDejanUnaSola() throws Exception {
+        Long scouts = prepararRendiciones();
+        demorar("TRANSFERIR_RENDICION");
+
+        assertThat(aLaVez(() -> {
+            rendicionService.transferir(scouts, "2026-04", null, usuario.getId(), "ROLE_TESORERO");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(transferenciaRepo.count()).isOne();
+    }
+
+    @Test
+    void dosGastosQueJuntosSuperanLoQueQuedaDejanUno() throws Exception {
+        prepararRendiciones();
+        demorar("ANOTAR_GASTO");
+
+        assertThat(aLaVez(() -> {
+            gastoService.anotar(new GastoRequest("Curso", null, BigDecimal.valueOf(6000), LocalDate.of(2026, 5, 1),
+                    Gasto.SaleDe.GRUPO, null), foto(), usuario.getId(), "ROLE_TESORERO");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(gastoRepo.gastado(Gasto.SaleDe.GRUPO)).isEqualTo(6000);
+    }
+
+    @Test
+    void revisarMientrasSeTransfiereNoCambiaLoTransferido() throws Exception {
+        Long scouts = prepararRendiciones();
+        Long compra = gastoRepo.findAll().getFirst().getId();
+        demorar("TRANSFERIR_RENDICION", "RECHAZAR_COMPRA");
+        AtomicInteger turno = new AtomicInteger();
+
+        List<Object> resultados = aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                rendicionService.transferir(scouts, "2026-04", null, usuario.getId(), "ROLE_TESORERO");
+            } else {
+                rendicionService.revisar(compra, new RevisionRequest(false, "No"), usuario.getId(), "ROLE_TESORERO");
+            }
+            return HttpStatus.OK;
+        });
+
+        // Gana uno de los dos: o se rechaza antes y se transfiere 0, o ya no se puede rechazar
+        Gasto gasto = gastoRepo.findById(compra).orElseThrow();
+        long transferido = transferenciaRepo.transferido(scouts);
+        if (gasto.getEstado() == Gasto.Estado.RECHAZADO) {
+            assertThat(resultados).containsOnly(HttpStatus.OK);
+            assertThat(transferido).isZero();
+        } else {
+            assertThat(resultados).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+            assertThat(transferido).isEqualTo(4000);
+        }
+    }
+
+    // Scouts con 10.000, su tesorero y una compra aceptada de abril, ya fuera de plazo
+    private Long prepararRendiciones() {
+        Long nino = inscribirEnMayo("99000087-5");
+        Long scouts = new TransactionTemplate(transacciones).execute(t -> {
+            Deuda pagada = extraordinaria();
+            pagada.setTipo(Deuda.TipoDeuda.CUOTA_MENSUAL);
+            pagada.setMonto(BigDecimal.valueOf(30000));
+            pagada.setEstado("PAGADO");
+            pagada.setBeneficiario(beneficiarioRepo.findById(nino).orElseThrow());
+            deudaRepo.save(pagada);
+            var unidad = unidadRepo.findByNombre("Scouts").orElseThrow();
+            Usuario yo = usuarioRepo.findById(usuario.getId()).orElseThrow();
+            yo.setUnidad(unidad);
+            yo.getRoles().add(roleRepo.findByNombre("ROLE_RESPONSABLE_UNIDAD").orElseThrow());
+            unidad.setTesorero(yo);
+            unidadRepo.save(unidad);
+            return unidad.getId();
+        });
+        reloj.fijar("2026-04-20");
+        Long compra = rendicionService.subir(new CompraRequest("Cuerdas", "Campamento", BigDecimal.valueOf(4000),
+                LocalDate.of(2026, 4, 10)), foto(), usuario.getId(), "ROLE_RESPONSABLE_UNIDAD").id();
+        rendicionService.revisar(compra, new RevisionRequest(true, null), usuario.getId(), "ROLE_TESORERO");
+        reloj.fijar("2026-05-10");
+        return scouts;
+    }
+
+    private MockMultipartFile foto() {
+        return new MockMultipartFile("boleta", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, 1});
     }
 
     @Test

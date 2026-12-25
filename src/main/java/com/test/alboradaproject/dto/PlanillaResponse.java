@@ -7,7 +7,7 @@ import java.math.BigDecimal;
 import java.util.List;
 
 public record PlanillaResponse(int anio, List<Integer> anios, String temporada, List<Columna> cobros,
-                               List<Persona> personas, List<Reparto> reparto) {
+                               List<Persona> personas, List<Reparto> reparto, DineroResponse dinero) {
 
     public enum TipoPersona {
         BENEFICIARIO, DIRIGENTE, APODERADO

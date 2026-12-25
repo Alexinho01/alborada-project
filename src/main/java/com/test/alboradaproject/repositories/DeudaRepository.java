@@ -6,6 +6,7 @@ import com.test.alboradaproject.dto.CredencialResponse;
 import com.test.alboradaproject.dto.DeudaBeneficioFila;
 import com.test.alboradaproject.dto.DeudaFila;
 import com.test.alboradaproject.dto.PlanillaFila;
+import com.test.alboradaproject.dto.UnidadTotal;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
@@ -158,6 +159,21 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             from Deuda d left join d.pago p
             where d.cobro.id in :cobroIds""")
     List<DeudaBeneficioFila> deBeneficios(Collection<Long> cobroIds);
+
+    // Las cuotas pagadas de todos los años, según la unidad en que está hoy cada beneficiario
+    @Query("""
+            select new com.test.alboradaproject.dto.UnidadTotal(b.unidad.id, sum(d.monto))
+            from Deuda d join d.beneficiario b
+            where d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL
+              and d.estado = 'PAGADO'
+            group by b.unidad.id""")
+    List<UnidadTotal> cuotasPagadasPorUnidad();
+
+    // Lo obligatorio de los beneficios no se reparte: es del grupo
+    @Query("""
+            select coalesce(sum(d.monto), 0) from Deuda d join d.cobro c
+            where d.estado = 'PAGADO' and c.valorVenta is not null""")
+    BigDecimal obligatorioPagado();
 
     // Lo que muestra la planilla: las cuotas del año, la credencial de la temporada y esos cobros
     @Query("""

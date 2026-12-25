@@ -53,6 +53,9 @@ public class PlanillaService {
     @Autowired
     private MovimientoSaldoRepository movimientoRepo;
 
+    @Autowired
+    private DineroService dineroService;
+
     public PlanillaResponse planilla(Integer pedido) {
         LocalDate hoy = LocalDate.now(reloj);
         int anio = pedido == null ? hoy.getYear() : pedido;
@@ -97,7 +100,8 @@ public class PlanillaService {
                 .thenComparing(Persona::beneficiarioId, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(Persona::usuarioId, Comparator.nullsLast(Comparator.naturalOrder())));
 
-        return new PlanillaResponse(anio, anios, temporada, cobros, personas, reparto(beneficiarios, deBeneficiarios));
+        return new PlanillaResponse(anio, anios, temporada, cobros, personas, reparto(beneficiarios, deBeneficiarios),
+                dineroService.calcular());
     }
 
     public List<OpcionResponse> posiblesCredenciales() {
@@ -143,7 +147,7 @@ public class PlanillaService {
 
     // Los porcentajes los define el Consejo (*): hoy un tercio para formación y otro para la unidad,
     // sin decimales, y el resto para el grupo
-    private Reparto repartir(String unidad, BigDecimal total) {
+    static Reparto repartir(String unidad, BigDecimal total) {
         BigDecimal tercio = total.divide(BigDecimal.valueOf(3), 0, RoundingMode.DOWN);
         return new Reparto(unidad, total, total.subtract(tercio.add(tercio)), tercio, tercio);
     }

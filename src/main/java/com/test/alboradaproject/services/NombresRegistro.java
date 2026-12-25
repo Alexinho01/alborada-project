@@ -19,19 +19,20 @@ public class NombresRegistro {
     private record Clase(String entidad, String nombre) {
     }
 
-    private static final Map<String, Clase> CLASES = Map.of(
-            "beneficiario", new Clase("Beneficiario", "x.nombre"),
-            "usuario", new Clase("Usuario", "x.nombre"),
-            "apoderado", new Clase("Usuario", "x.nombre"),
-            "unidad", new Clase("Unidad", "x.nombre"),
-            "patrulla", new Clase("Patrulla", "x.nombre"),
-            "cobro", new Clase("Cobro", "x.motivo"),
-            "evento", new Clase("Evento", "x.nombre"),
-            "noticia", new Clase("Noticia", "x.titulo"),
-            "pago", new Clase("Pago", "concat('de ', cast(x.monto as Long), ' del ', cast(x.fecha as LocalDate))"),
-            "deuda", new Clase("Deuda", """
+    private static final Map<String, Clase> CLASES = Map.ofEntries(
+            Map.entry("beneficiario", new Clase("Beneficiario", "x.nombre")),
+            Map.entry("usuario", new Clase("Usuario", "x.nombre")),
+            Map.entry("apoderado", new Clase("Usuario", "x.nombre")),
+            Map.entry("unidad", new Clase("Unidad", "x.nombre")),
+            Map.entry("patrulla", new Clase("Patrulla", "x.nombre")),
+            Map.entry("cobro", new Clase("Cobro", "x.motivo")),
+            Map.entry("evento", new Clase("Evento", "x.nombre")),
+            Map.entry("noticia", new Clase("Noticia", "x.titulo")),
+            Map.entry("pago", new Clase("Pago", "concat('de ', cast(x.monto as Long), ' del ', cast(x.fecha as LocalDate))")),
+            Map.entry("gasto", new Clase("Gasto", "x.que")),
+            Map.entry("deuda", new Clase("Deuda", """
                     coalesce(x.motivo, case when x.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
-                        then concat('credencial ', substring(x.mesRef, 1, 4)) else concat('cuota ', x.mesRef) end)"""));
+                        then concat('credencial ', substring(x.mesRef, 1, 4)) else concat('cuota ', x.mesRef) end)""")));
 
     // Las que se pueden buscar por nombre aunque el registro solo tenga el id
     private static final List<String> BUSCABLES = List.of("beneficiario", "usuario", "apoderado", "unidad");
