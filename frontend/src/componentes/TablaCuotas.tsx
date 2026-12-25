@@ -4,9 +4,9 @@ import { Table, TableBody, TableCell, TableHeader, TableHeaderCell, TableRow } f
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { mes, mesCorto, monto } from '../formato'
 import { aniosConCuotas, casilla, credencialDeTemporada, cuotaDelMes, estadoDeCuenta, temporada, type ConDeudas } from '../resumen'
-import { coloresDeUnidad } from '../tema/unidades'
 import type { Deuda } from '../tipos'
 import { Visto } from './Iconos'
+import LogoUnidad from './LogoUnidad'
 
 const textos = { pagada: 'Pagada', debe: 'Debe', porPagar: 'Por pagar', vencida: 'Vencida', sinCobro: 'Sin cobro' }
 const meses = Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0'))
@@ -26,12 +26,11 @@ function Casilla({ deuda, periodo }: { deuda: Deuda | undefined; periodo: string
 }
 
 export function Persona({ persona }: { persona: ConDeudas }) {
-  const { fondo, borde } = coloresDeUnidad(persona.unidad)
   return (
     <>
       <span className="pc-quien">{persona.nombre}</span>
       <span className="pc-unidad">
-        <span aria-hidden className="pc-punto" style={{ background: fondo, borderColor: borde }} />
+        <LogoUnidad unidad={persona.unidad} />
         {persona.unidad}
         {!persona.activo && ' (inactivo)'}
       </span>

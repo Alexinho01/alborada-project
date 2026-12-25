@@ -44,20 +44,20 @@ export default function EditarNoticia({ sesion }: { sesion: Sesion }) {
     if (!id || original) return
     setError('')
     buscar(Number(id))
-      .then((n) => (n?.puedeCorregir ? setOriginal(n) : setError('No encontramos una noticia tuya para corregir.')))
+      .then((n) => (n?.puedeCorregir ? setOriginal(n) : setError('No encontramos un aviso tuyo para corregir.')))
       .catch((e: ErrorApi) => setError(e.message))
   }, [id, original, intento])
 
   if (id && !original) {
     return (
-      <Pagina titulo="Corregir noticia">
+      <Pagina titulo="Corregir aviso">
         {error ? <Fallo mensaje={error} reintentar={() => setIntento(intento + 1)} /> : <Cargando />}
       </Pagina>
     )
   }
   if (sesion.rol.endsWith('_UNIDAD') && !sesion.unidad) {
     return (
-      <Pagina titulo="Publicar noticia">
+      <Pagina titulo="Publicar aviso">
         <Text display="block">Tu usuario no tiene una unidad asignada. Pide al administrador que la agregue.</Text>
       </Pagina>
     )
@@ -125,7 +125,7 @@ function Formulario({ sesion, original }: { sesion: Sesion; original?: Datos }) 
       if (original) await api('PUT', `/api/noticias/${original.id}`, { titulo, texto })
       else await api('POST', '/api/noticias', { titulo, texto, unidadId: Number(destino) || null })
       borrador.actual = null
-      irA('/noticias', { state: { aviso: original ? 'Cambios guardados.' : 'Noticia publicada.' } })
+      irA('/noticias', { state: { aviso: original ? 'Cambios guardados.' : 'Aviso publicado.' } })
     } catch (e) {
       setError((e as ErrorApi).message)
       anunciar((e as ErrorApi).message, 'assertive')
@@ -135,7 +135,7 @@ function Formulario({ sesion, original }: { sesion: Sesion; original?: Datos }) 
   }
 
   return (
-    <Pagina titulo={original ? 'Corregir noticia' : 'Publicar noticia'} ancha>
+    <Pagina titulo={original ? 'Corregir aviso' : 'Publicar aviso'} ancha>
       <div className="editor">
         <form onSubmit={guardar} noValidate>
           <VStack gap={4}>
@@ -170,7 +170,7 @@ function Formulario({ sesion, original }: { sesion: Sesion; original?: Datos }) 
               value={texto}
               onChange={(v) => cambiar({ texto: v })}
               description={`${texto.trim().length} de 2000 letras`}
-              status={problema(texto, 2000, 'Escribe el texto de la noticia.')}
+              status={problema(texto, 2000, 'Escribe el texto del aviso.')}
             />
             {error && <Banner status="error" title={error} />}
             <HStack gap={2} wrap="wrap">

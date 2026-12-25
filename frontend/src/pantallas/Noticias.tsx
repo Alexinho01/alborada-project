@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router'
 import { AlertDialog } from '@astryxdesign/core/AlertDialog'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
-import { HStack } from '@astryxdesign/core/Layout'
+import { HStack, VStack } from '@astryxdesign/core/Layout'
 import { useAnnounce } from '@astryxdesign/core/hooks'
 import { Text } from '@astryxdesign/core/Text'
 import { api, ErrorApi } from '../api'
@@ -40,7 +40,7 @@ export default function Noticias({ sesion }: { sesion: Sesion }) {
     if (error || aviso) anunciar(error || aviso)
   }, [error, aviso, anunciar])
 
-  // El aviso de publicada no debe volver a salir al recargar
+  // El mensaje de publicado no debe volver a salir al recargar
   useEffect(() => {
     if (state?.aviso) irA(pathname, { replace: true })
   }, [state, pathname, irA])
@@ -72,7 +72,7 @@ export default function Noticias({ sesion }: { sesion: Sesion }) {
     try {
       await api('DELETE', `/api/noticias/${noticia.id}`)
       setLista((l) => l?.filter((n) => n.id !== noticia.id))
-      setAviso('Noticia quitada.')
+      setAviso('Aviso quitado.')
     } catch (e) {
       setError((e as ErrorApi).message)
     }
@@ -83,7 +83,8 @@ export default function Noticias({ sesion }: { sesion: Sesion }) {
   const publicar = (texto: string) => <Button variant="primary" label={texto} onClick={() => irA('/noticias/nueva')} />
 
   return (
-    <Pagina titulo="Noticias" accion={publica && !!lista?.length && publicar('Publicar noticia')}>
+    <Pagina titulo="Avisos" ancha suelta accion={publica && !!lista?.length && publicar('Publicar aviso')}>
+      <VStack gap={4}>
       {aviso && <Banner status="success" title={aviso} />}
       {error && <Banner status="error" title={error} />}
       {primera.error ? (
@@ -92,14 +93,15 @@ export default function Noticias({ sesion }: { sesion: Sesion }) {
         <Cargando />
       ) : lista.length === 0 ? (
         <>
-          <Text display="block">Todavía no hay noticias.</Text>
-          {publica && <HStack>{publicar('Publicar la primera noticia')}</HStack>}
+          <Text display="block">Todavía no hay avisos.</Text>
+          {publica && <HStack>{publicar('Publicar el primer aviso')}</HStack>}
         </>
       ) : (
-        <ul className="noticias-lista">
-          {lista.map((n) => (
+        <div className="avs">
+        <ul>
+          {lista.map((n, i) => (
             <li key={n.id}>
-              <Noticia noticia={n}>
+              <Noticia noticia={n} destacada={i === 0}>
                 {(n.puedeCorregir || n.puedeQuitar) && (
                   <div className="noticia-acciones">
                     {n.puedeCorregir && (
@@ -118,19 +120,21 @@ export default function Noticias({ sesion }: { sesion: Sesion }) {
             </li>
           ))}
         </ul>
+        </div>
       )}
       {hayMas && lista && (
         <HStack>
           <Button label="Ver más" isLoading={buscando} onClick={() => verMas(lista)} />
         </HStack>
       )}
+      </VStack>
       <AlertDialog
         isOpen={!!quitando}
         onOpenChange={(abierto) => !abierto && setQuitando(undefined)}
-        title="¿Quitar esta noticia?"
+        title="¿Quitar este aviso?"
         description={`"${quitando?.titulo}" dejará de verse para todos.`}
         cancelLabel="Cancelar"
-        actionLabel="Quitar noticia"
+        actionLabel="Quitar aviso"
         isActionLoading={enviando}
         onAction={() => quitando && !enviando && quitar(quitando)}
       />

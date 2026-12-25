@@ -1,17 +1,16 @@
 import { Link } from 'react-router'
 import { mes as mesLargo, mesCorto, monto } from '../../formato'
 import { clave, deudasDe, pagado, sumar, type DeudaPlanilla, type Persona, type Planilla as Datos } from '../../planilla'
-import { coloresDeUnidad } from '../../tema/unidades'
+import LogoUnidad from '../LogoUnidad'
 
 export const SIN_UNIDAD = 'Apoderados'
 
 const miles = (n: number) => (n ? n.toLocaleString('es-CL') : '–')
 
 export function NombreUnidad({ nombre }: { nombre: string }) {
-  const { fondo, borde } = coloresDeUnidad(nombre)
   return (
     <>
-      {nombre !== SIN_UNIDAD && <span aria-hidden className="pto" style={{ background: fondo, borderColor: borde }} />}
+      {nombre !== SIN_UNIDAD && <LogoUnidad unidad={nombre} />}
       {nombre}
     </>
   )

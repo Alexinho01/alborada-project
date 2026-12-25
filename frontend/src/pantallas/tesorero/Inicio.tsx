@@ -2,6 +2,7 @@ import { Link } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { VisuallyHidden } from '@astryxdesign/core/VisuallyHidden'
 import { Cargando, Fallo } from '../../componentes/Estados'
+import LogoUnidad from '../../componentes/LogoUnidad'
 import Dia from '../../componentes/tesorero/Dia'
 import Tope from '../../componentes/Tope'
 import { fechaBreve, hoyEnChile, mesCorto, mesSolo, monto } from '../../formato'
@@ -9,7 +10,6 @@ import type { Saldo } from '../../beneficios'
 import { pedirBeneficios, pedirCobros } from '../../pedirCobros'
 import { deudasDe, pagado, porPagar, sumar, sumarReparto, type PagoHecho, type Planilla } from '../../planilla'
 import { queSePago } from '../../resumen'
-import { coloresDeUnidad } from '../../tema/unidades'
 import { useCarga } from '../../useCarga'
 
 const largo = new Intl.DateTimeFormat('es-CL', { dateStyle: 'full', timeZone: 'UTC' })
@@ -226,11 +226,10 @@ function Resumen({ datos }: { datos: Planilla }) {
         <div className="caja seis">
           {datos.reparto.map((r) => {
             const deben = sumar(datos.personas.filter((p) => p.tipo === 'BENEFICIARIO' && p.unidad === r.unidad).map((p) => p.atrasado))
-            const color = coloresDeUnidad(r.unidad)
             return (
               <Link key={r.unidad} to={`/beneficiarios?unidad=${encodeURIComponent(r.unidad)}`}>
                 <span className="s">
-                  <span aria-hidden className="pto" style={{ background: color.fondo, borderColor: color.borde }} />
+                  <LogoUnidad unidad={r.unidad} />
                   {r.unidad}
                 </span>
                 <span className="n">{monto(r.parteUnidad)}</span>

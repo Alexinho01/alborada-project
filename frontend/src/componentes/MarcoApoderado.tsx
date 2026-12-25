@@ -39,7 +39,7 @@ export const useApoderado = () => useContext(Datos)!
 const paginas = [
   { ruta: '/', nombre: 'Inicio', icono: Casa },
   { ruta: '/pagos', nombre: 'Pagos', icono: Peso },
-  { ruta: '/noticias', nombre: 'Noticias', icono: Diario },
+  { ruta: '/noticias', nombre: 'Avisos', icono: Diario },
   { ruta: '/perfil', nombre: 'Mi perfil', icono: Persona },
 ]
 

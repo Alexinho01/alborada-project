@@ -35,7 +35,7 @@ export default function Marco({ sesion, cambiar, children }: Props) {
 
   const paginas = [
     { ruta: '/', nombre: 'Inicio' },
-    { ruta: '/noticias', nombre: 'Noticias' },
+    { ruta: '/noticias', nombre: 'Avisos' },
     { ruta: '/mi-credencial', nombre: 'Mi credencial' },
   ]
   const actual = pathname.startsWith('/noticias') ? '/noticias' : pathname

@@ -1,32 +1,38 @@
 import type { Noticia as Datos } from '../tipos'
-import { fecha } from '../formato'
-import { coloresDeUnidad } from '../tema/unidades'
+import { diasDesde, hace } from '../formato'
+import insignia from '../tema/insignia.png'
+import { coloresDeUnidad, logoDeUnidad } from '../tema/unidades'
 import '../noticias.css'
 
 interface Props {
   noticia: Pick<Datos, 'titulo' | 'texto' | 'unidad' | 'autor' | 'fecha'>
   nivel?: 2 | 3
   resumida?: boolean
+  destacada?: boolean
   children?: React.ReactNode
 }
 
 // El texto va como texto: nunca como HTML
-export default function Noticia({ noticia, nivel = 2, resumida, children }: Props) {
+export default function Noticia({ noticia, nivel = 2, resumida, destacada, children }: Props) {
   const Titulo = `h${nivel}` as const
-  const color = noticia.unidad ? coloresDeUnidad(noticia.unidad) : null
+  const { unidad } = noticia
   return (
-    <article className="noticia">
-      <Titulo className="noticia-titulo">{noticia.titulo}</Titulo>
-      <p className="noticia-datos">
-        <span>
-          {color && <span aria-hidden className="noticia-punto" style={{ background: color.fondo, borderColor: color.borde }} />}
-          {noticia.unidad ?? 'Grupo'}
-        </span>
-        <span>{noticia.autor}</span>
-        <span>{fecha(noticia.fecha)}</span>
-      </p>
-      <p className={resumida ? 'noticia-texto noticia-resumida' : 'noticia-texto'}>{noticia.texto}</p>
-      {children}
+    <article className={destacada ? 'av av-destacada' : 'av'}>
+      <div className="av-franja" style={{ background: unidad ? coloresDeUnidad(unidad).fondo : 'var(--marca-burdeo)' }}>
+        <img src={(unidad && logoDeUnidad(unidad)) || insignia} alt="" />
+      </div>
+      <div className="av-cuerpo">
+        <p className="av-nota">
+          {unidad ?? 'Todo el grupo'}
+          {diasDesde(noticia.fecha) < 7 && <b className="av-nuevo">Nuevo</b>}
+        </p>
+        <Titulo>{noticia.titulo}</Titulo>
+        <p className={resumida ? 'av-texto av-resumida' : 'av-texto'}>{noticia.texto}</p>
+        <p className="av-nota av-pie">
+          {noticia.autor}, {hace(noticia.fecha)}
+        </p>
+        {children}
+      </div>
     </article>
   )
 }

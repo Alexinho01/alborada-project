@@ -20,3 +20,12 @@ export const fechaBreve = (iso: string, anioActual: string) =>
 const diaEnChile = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Santiago' })
 // "2026-12-24"
 export const hoyEnChile = () => diaEnChile.format(new Date())
+
+export const diasDesde = (iso: string) => Math.round((Date.parse(hoyEnChile()) - Date.parse(iso.slice(0, 10))) / 86_400_000)
+// "hoy", "ayer", "hace 5 días"; pasada una semana, la fecha
+export function hace(iso: string) {
+  const dias = diasDesde(iso)
+  if (dias <= 0) return 'hoy'
+  if (dias === 1) return 'ayer'
+  return dias <= 7 ? `hace ${dias} días` : fecha(iso)
+}

@@ -18,10 +18,12 @@ interface Props {
   accion?: React.ReactNode
   // En computador, usar todo el ancho
   ancha?: boolean
+  // El contenido trae sus propias cajas
+  suelta?: boolean
   children: React.ReactNode
 }
 
-export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, ancha, children }: Props) {
+export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, ancha, suelta, children }: Props) {
   useTitulo(pestana)
   const lateral = useContext(EnLateral)
   const pc = useComputador()
@@ -31,7 +33,7 @@ export default function Pagina({ titulo, pestana = titulo, sinTitulo, accion, an
         <Tope titulo={titulo} pestana={pestana}>
           {accion}
         </Tope>
-        <div className={ancha ? 'caja' : 'caja angosta'}>{children}</div>
+        {suelta ? children : <div className={ancha ? 'caja' : 'caja angosta'}>{children}</div>}
       </>
     )
   }

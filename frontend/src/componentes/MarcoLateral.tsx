@@ -17,7 +17,7 @@ import '../tesorero.css'
 
 const paginas = [
   { ruta: '/', nombre: 'Inicio', icono: Casa },
-  { ruta: '/noticias', nombre: 'Noticias', icono: Diario },
+  { ruta: '/noticias', nombre: 'Avisos', icono: Diario },
   { ruta: '/beneficiarios', nombre: 'Beneficiarios', corto: 'Personas', icono: Grupo },
   { ruta: '/pagos', nombre: 'Pagos', icono: Tarjeta },
   { ruta: '/cobros', nombre: 'Cobros', icono: Boleta },

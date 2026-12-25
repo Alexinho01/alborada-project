@@ -196,9 +196,9 @@ class NoticiaTests {
             // Cambiando el id: lo que no puede leer responde igual que lo que no existe
             for (long id : new long[]{ajena, -1}) {
                 corregir(otro, id, "Cambio").andExpect(status().isNotFound())
-                        .andExpect(jsonPath("$.detail").value("La noticia no existe"));
+                        .andExpect(jsonPath("$.detail").value("El aviso no existe"));
                 quitar(otro, id).andExpect(status().isNotFound())
-                        .andExpect(jsonPath("$.detail").value("La noticia no existe"));
+                        .andExpect(jsonPath("$.detail").value("El aviso no existe"));
             }
         }
         MockHttpSession apoderado = como("ROLE_APODERADO");

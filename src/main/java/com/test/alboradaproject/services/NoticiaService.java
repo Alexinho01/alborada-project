@@ -86,7 +86,7 @@ public class NoticiaService {
         Usuario operador = usuarioRepo.findById(operadorId).orElseThrow();
         Noticia noticia = legible(id, operador, rol);
         if (!puedeCorregir(noticia.getAutor().getId(), unidadDe(noticia), operadorId, rol, unidadDe(operador))) {
-            throw error(HttpStatus.FORBIDDEN, "No tienes permiso para corregir esta noticia");
+            throw error(HttpStatus.FORBIDDEN, "No tienes permiso para corregir este aviso");
         }
 
         String anterior = noticia.getTitulo();
@@ -102,7 +102,7 @@ public class NoticiaService {
         Noticia noticia = legible(id, operador, rol);
         if (!rol.equals("ROLE_ADMIN") && !puedeCorregir(
                 noticia.getAutor().getId(), unidadDe(noticia), operadorId, rol, unidadDe(operador))) {
-            throw error(HttpStatus.FORBIDDEN, "No tienes permiso para quitar esta noticia");
+            throw error(HttpStatus.FORBIDDEN, "No tienes permiso para quitar este aviso");
         }
         noticia.setEliminada(true);
         registroService.registrar(operador, rol, "QUITAR_NOTICIA", detalle(noticia));
@@ -114,7 +114,7 @@ public class NoticiaService {
         if (noticia == null || !noticiaRepo.esVisible(id, DE_GRUPO.contains(rol),
                 DE_UNIDAD.contains(rol) ? unidadDe(operador) : null,
                 rol.equals("ROLE_APODERADO") ? operador.getId() : null)) {
-            throw error(HttpStatus.NOT_FOUND, "La noticia no existe");
+            throw error(HttpStatus.NOT_FOUND, "El aviso no existe");
         }
         return noticia;
     }

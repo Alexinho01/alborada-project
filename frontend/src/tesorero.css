@@ -60,7 +60,6 @@
   & .acc { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
   & .nota { margin-top: 28px; }
   & .pila { display: grid; gap: 18px; align-content: start; }
-  & .pto { display: inline-block; width: 12px; height: 12px; margin-inline-end: 7px; vertical-align: -1px; border: 2px solid; border-radius: 50%; }
   & .caja { padding: 18px; border-radius: 10px; background: var(--color-background-card); }
   & .caja.angosta { max-width: 760px; display: grid; gap: 16px; justify-items: start; }
   & .caja.angosta > * { max-width: 100%; }

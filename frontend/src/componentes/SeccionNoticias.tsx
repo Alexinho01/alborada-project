@@ -11,30 +11,32 @@ export default function SeccionNoticias({ ancha }: { ancha?: boolean }) {
   const { datos, error, reintentar } = useCarga<Datos[]>('/api/noticias')
   const caja = (contenido: React.ReactNode) => (ancha ? <section className="pc-sec">{contenido}</section> : <VStack gap={2}>{contenido}</VStack>)
 
-  if (error) return caja(<Fallo mensaje="No pudimos cargar las noticias." reintentar={reintentar} />)
+  if (error) return caja(<Fallo mensaje="No pudimos cargar los avisos." reintentar={reintentar} />)
   if (!datos?.length) return null
 
-  const verTodas = datos.length > 3 && <Link href="/noticias">Ver todas</Link>
+  const verTodas = datos.length > 3 && <Link href="/noticias">Ver todos</Link>
   const lista = (
-    <ul className={ancha ? 'noticias-columnas' : 'noticias-lista'}>
-      {datos.slice(0, 3).map((n) => (
-        <li key={n.id}>
-          <Noticia noticia={n} nivel={3} resumida />
-        </li>
-      ))}
-    </ul>
+    <div className="avs">
+      <ul>
+        {datos.slice(0, 3).map((n, i) => (
+          <li key={n.id}>
+            <Noticia noticia={n} nivel={3} resumida destacada={i === 0} />
+          </li>
+        ))}
+      </ul>
+    </div>
   )
 
   return caja(
     <>
       {ancha ? (
         <div className="pc-cab">
-          <h2>Noticias</h2>
+          <h2>Avisos</h2>
           {verTodas}
         </div>
       ) : (
         <HStack justify="between" align="center">
-          <Heading level={2}>Noticias</Heading>
+          <Heading level={2}>Avisos</Heading>
           {verTodas}
         </HStack>
       )}
