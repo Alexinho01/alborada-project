@@ -44,4 +44,30 @@ public class Beneficiario {
     @Column(nullable = false)
     @ColumnDefault("true")
     private boolean activo = true;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "patrulla_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Patrulla patrulla;
+
+    // La etapa que le entregó el dirigente
+    @Column(columnDefinition = "text")
+    private String etapa;
+
+    // Contacto de emergencia
+    @Column(columnDefinition = "text")
+    private String contactoNombre;
+
+    @Column(length = 20)
+    private String contactoTelefono;
+
+    // Solo si se entregó el papel: no se guarda ningún dato de salud
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean fichaMedica;
+
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean autorizaImagen;
 }

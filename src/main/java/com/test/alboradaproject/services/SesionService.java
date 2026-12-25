@@ -2,10 +2,13 @@ package com.test.alboradaproject.services;
 
 import com.test.alboradaproject.domain.entities.Role;
 import com.test.alboradaproject.domain.entities.Usuario;
+import com.test.alboradaproject.dto.Sesion;
 import com.test.alboradaproject.dto.SesionResponse;
 import com.test.alboradaproject.repositories.UsuarioRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.core.session.SessionInformation;
+import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,6 +31,9 @@ public class SesionService {
 
     @Autowired
     private EnlaceService enlaceService;
+
+    @Autowired
+    private SessionRegistry sesiones;
 
     private final PasswordEncoder encoder;
 
@@ -105,6 +111,15 @@ public class SesionService {
         u.setBloqueadoHasta(null);
         registroService.registrar(u, null, "CREAR_CONTRASENA", null);
         return u.getId();
+    }
+
+    // Se llama cuando el cambio ya quedó guardado
+    public void cerrarSesiones(Long usuarioId) {
+        for (Object principal : sesiones.getAllPrincipals()) {
+            if (principal instanceof Sesion sesion && sesion.id().equals(usuarioId)) {
+                sesiones.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
+            }
+        }
     }
 
     private Usuario buscar(String usuario) {

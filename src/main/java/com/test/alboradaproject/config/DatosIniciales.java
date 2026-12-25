@@ -35,7 +35,8 @@ public class DatosIniciales implements ApplicationRunner {
 
     private static final List<String> ROLES = List.of(
             "ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO", "ROLE_ASISTENTE_GRUPO",
-            "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD", "ROLE_APODERADO");
+            "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD", "ROLE_APODERADO",
+            "ROLE_COMITE");
 
     private static final List<String> UNIDADES = List.of(
             "Golondrinas", "Lobatos", "Guías", "Scouts", "Pioneros", "Caminantes");

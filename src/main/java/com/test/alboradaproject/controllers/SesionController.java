@@ -14,7 +14,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.security.core.session.SessionInformation;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
@@ -88,15 +87,7 @@ public class SesionController {
     public void crearContrasena(@Valid @RequestBody ContrasenaRequest datos) {
         Long usuarioId = sesionService.crearContrasena(datos.codigo(), datos.contrasena());
         // Recién aquí la transacción ya terminó bien
-        cerrarSesiones(usuarioId);
-    }
-
-    private void cerrarSesiones(Long usuarioId) {
-        for (Object principal : registro.getAllPrincipals()) {
-            if (principal instanceof Sesion sesion && sesion.id().equals(usuarioId)) {
-                registro.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
-            }
-        }
+        sesionService.cerrarSesiones(usuarioId);
     }
 
     private Authentication abrirSesion(SesionResponse sesion,

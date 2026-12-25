@@ -1,6 +1,7 @@
 package com.test.alboradaproject.controllers;
 
 import com.test.alboradaproject.dto.*;
+import com.test.alboradaproject.services.SesionService;
 import com.test.alboradaproject.services.UsuarioService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -18,6 +19,9 @@ public class UsuarioController {
     @Autowired
     private UsuarioService usuarioService;
 
+    @Autowired
+    private SesionService sesionService;
+
     @GetMapping
     public List<UsuarioResponse> listar(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return usuarioService.listar(sesion.id(), Sesion.rol(auth));
@@ -28,6 +32,20 @@ public class UsuarioController {
     public UsuarioResponse crear(@Valid @RequestBody UsuarioRequest datos,
                                  @AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return usuarioService.crear(datos, sesion.id(), Sesion.rol(auth));
+    }
+
+    @PutMapping("/{id}/comite")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void darComite(@PathVariable Long id, @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        usuarioService.darComite(id, sesion.id(), Sesion.rol(auth));
+    }
+
+    @DeleteMapping("/{id}/comite")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void quitarComite(@PathVariable Long id, @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        if (usuarioService.quitarComite(id, sesion.id(), Sesion.rol(auth))) {
+            sesionService.cerrarSesiones(id);
+        }
     }
 
     @PostMapping("/{id}/enlace")

@@ -1,10 +1,14 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.domain.entities.Asistencia;
 import com.test.alboradaproject.domain.entities.Deuda;
+import com.test.alboradaproject.domain.entities.Patrulla;
 import com.test.alboradaproject.domain.entities.Pago.Medio;
 import com.test.alboradaproject.domain.entities.Pago;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
+import com.test.alboradaproject.dto.AsistenciaRequest;
+import com.test.alboradaproject.dto.PatrullaRequest;
 import com.test.alboradaproject.dto.VentaRequest;
 import com.test.alboradaproject.dto.SaldoRequest;
 import com.test.alboradaproject.dto.BeneficioRequest;
@@ -17,7 +21,9 @@ import com.test.alboradaproject.dto.UsuarioRequest;
 import com.test.alboradaproject.dto.ValorRequest;
 import com.test.alboradaproject.repositories.*;
 import com.test.alboradaproject.services.ApoderadoService;
+import com.test.alboradaproject.services.AsistenciaService;
 import com.test.alboradaproject.services.BeneficiarioService;
+import com.test.alboradaproject.services.PatrullaService;
 import com.test.alboradaproject.services.BeneficioService;
 import com.test.alboradaproject.services.SaldoService;
 import com.test.alboradaproject.services.CobroService;
@@ -106,6 +112,21 @@ class ConcurrenciaTests {
     private CobroRepository cobroRepo;
 
     @Autowired
+    private AsistenciaRepository asistenciaRepo;
+
+    @Autowired
+    private ReunionRepository reunionRepo;
+
+    @Autowired
+    private AsistenciaService asistenciaService;
+
+    @Autowired
+    private PatrullaRepository patrullaRepo;
+
+    @Autowired
+    private PatrullaService patrullaService;
+
+    @Autowired
     private MovimientoSaldoRepository movimientoRepo;
 
     @Autowired
@@ -161,6 +182,8 @@ class ConcurrenciaTests {
                     .filter(b -> b.getApoderados().stream().anyMatch(a -> nuevos().contains(a.getId()))).toList();
             deudaRepo.deleteAll(deudaRepo.findAll().stream()
                     .filter(d -> hijos.contains(d.getBeneficiario())).toList());
+            asistenciaRepo.deleteAll();
+            reunionRepo.deleteAll();
             movimientoRepo.deleteAll();
             cobroRepo.deleteAll();
             noticiaRepo.deleteAll(noticiaRepo.findAll().stream()
@@ -171,6 +194,7 @@ class ConcurrenciaTests {
             pagoRepo.deleteAll(pagoRepo.findAll().stream()
                     .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
             beneficiarioRepo.deleteAll(hijos);
+            patrullaRepo.deleteAll();
             registroRepo.deleteAll(registroRepo.findAll().stream()
                     .filter(r -> r.getUsuario() != null && nuevos().contains(r.getUsuario().getId())).toList());
             enlaceRepo.deleteAll(enlaceRepo.findAll().stream()
@@ -563,6 +587,37 @@ class ConcurrenciaTests {
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
         assertThat(movimientoRepo.saldo(id).intValue()).isEqualTo(10000);
+    }
+
+    @Test
+    void dosDirigentesPasandoListaALaVezDejanUnaSola() throws Exception {
+        Long id = inscribirEnMayo("99000086-7");
+        new TransactionTemplate(transacciones).executeWithoutResult(t -> usuarioRepo.findById(usuario.getId())
+                .orElseThrow().setUnidad(unidadRepo.findByNombre("Scouts").orElseThrow()));
+        AsistenciaRequest lista = new AsistenciaRequest(true,
+                List.of(new AsistenciaRequest.Fila(id, Asistencia.Marca.VINO)));
+        demorar("PASAR_LISTA");
+
+        assertThat(aLaVez(() -> {
+            asistenciaService.guardar(LocalDate.of(2026, 5, 2), lista, usuario.getId(), "ROLE_RESPONSABLE_UNIDAD");
+            return HttpStatus.OK;
+        })).containsExactly(HttpStatus.OK, HttpStatus.OK);
+        assertThat(reunionRepo.count()).isOne();
+        assertThat(asistenciaRepo.count()).isOne();
+    }
+
+    @Test
+    void quitarALaVezLaMismaPatrullaDaUnaYUnNoEncontrado() throws Exception {
+        new TransactionTemplate(transacciones).executeWithoutResult(t -> usuarioRepo.findById(usuario.getId())
+                .orElseThrow().setUnidad(unidadRepo.findByNombre("Scouts").orElseThrow()));
+        Long id = patrullaService.crear(new PatrullaRequest(null, "Puma", Patrulla.Color.VERDE),
+                usuario.getId(), "ROLE_RESPONSABLE_UNIDAD").id();
+        demorar("QUITAR_PATRULLA");
+
+        assertThat(aLaVez(() -> {
+            patrullaService.quitar(id, usuario.getId(), "ROLE_RESPONSABLE_UNIDAD");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.NOT_FOUND);
     }
 
     @Test

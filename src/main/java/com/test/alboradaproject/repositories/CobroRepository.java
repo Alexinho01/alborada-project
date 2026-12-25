@@ -2,6 +2,7 @@ package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Cobro;
 import com.test.alboradaproject.dto.BeneficioFila;
+import com.test.alboradaproject.dto.CobroColumnaFila;
 import com.test.alboradaproject.dto.CobroResumenResponse;
 import com.test.alboradaproject.dto.PlanillaResponse;
 import jakarta.persistence.LockModeType;
@@ -41,6 +42,16 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
               and exists (select 1 from Deuda d where d.cobro = c and d.estado <> 'ANULADA')
             order by c.vence, c.id""")
     List<PlanillaResponse.Columna> columnas(LocalDate desde, LocalDate hasta);
+
+    // Los extraordinarios no anulados, sin beneficios, para las columnas de la lista de una unidad
+    @Query("""
+            select new com.test.alboradaproject.dto.CobroColumnaFila(c.id, c.motivo, c.monto, un.nombre)
+            from Cobro c left join c.unidad un
+            where c.valorVenta is null and c.vence >= :desde and c.vence <= :hasta
+              and (:todo = true or un.id is null or un.id = :unidadId)
+              and exists (select 1 from Deuda d where d.cobro = c and d.estado <> 'ANULADA')
+            order by c.vence, c.id""")
+    List<CobroColumnaFila> deLaLista(boolean todo, Long unidadId, LocalDate desde, LocalDate hasta);
 
     @Query("select count(c) > 0 from Cobro c where c.id = :id and c.obligatorias is not null")
     boolean esBeneficio(Long id);

@@ -30,6 +30,8 @@ public class SeguridadConfig {
                         // Sin esto los mensajes de error no llegan al cliente
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/sesion", "/api/contrasena").permitAll()
+                        // Lo único que abre el rol del comité: su sesión, los eventos y su propia credencial
+                        .requestMatchers("/api/sesion/**", "/api/eventos/**", "/api/mis-deudas").authenticated()
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers(HttpMethod.GET, "/api/valores")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN", "ROLE_RESPONSABLE_GRUPO")
@@ -37,7 +39,10 @@ public class SeguridadConfig {
                                 "/api/cobros/**", "/api/planilla",
                                 "/api/beneficios/**", "/api/saldos/**")
                         .hasAnyAuthority("ROLE_TESORERO", "ROLE_ADMIN")
-                        .anyRequest().authenticated())
+                        // El resto exige uno de estos roles: una ruta nueva no queda abierta al comité
+                        .anyRequest().hasAnyAuthority("ROLE_ADMIN", "ROLE_TESORERO", "ROLE_RESPONSABLE_GRUPO",
+                                "ROLE_ASISTENTE_GRUPO", "ROLE_RESPONSABLE_UNIDAD", "ROLE_ASISTENTE_UNIDAD",
+                                "ROLE_APODERADO"))
                 .csrf(csrf -> csrf.spa().csrfTokenRepository(csrfRepo))
                 .exceptionHandling(e -> e.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 // Sin límite de sesiones: el registro sirve para cerrarlas al cambiar la contraseña

@@ -100,6 +100,48 @@ public class UsuarioService {
         return enlazar(usuario, adminId, rol);
     }
 
+    // Presidencia y secretaría del comité de apoderados. Repetirlo no cambia nada
+    @Transactional
+    public void darComite(Long usuarioId, Long adminId, String rol) {
+        Usuario usuario = cuentaBloqueada(usuarioId);
+        if (usuario.getRoles().stream().anyMatch(r -> r.getNombre().equals("ROLE_COMITE"))) {
+            return;
+        }
+        agregarRol(usuario, roleRepo.findByNombre("ROLE_COMITE").orElseThrow(),
+                usuarioRepo.getReferenceById(adminId), rol);
+    }
+
+    // Devuelve si lo tenía
+    @Transactional
+    public boolean quitarComite(Long usuarioId, Long adminId, String rol) {
+        Usuario usuario = cuentaBloqueada(usuarioId);
+        if (usuario.getRoles().stream().noneMatch(r -> r.getNombre().equals("ROLE_COMITE"))) {
+            return false;
+        }
+        if (usuario.getRoles().size() == 1) {
+            throw error(HttpStatus.CONFLICT, "La cuenta quedaría sin ningún rol");
+        }
+        usuario.getRoles().removeIf(r -> r.getNombre().equals("ROLE_COMITE"));
+        registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "QUITAR_ROL",
+                "usuario " + usuarioId + ", rol ROLE_COMITE");
+        return true;
+    }
+
+    private Usuario cuentaBloqueada(Long usuarioId) {
+        return usuarioRepo.findConBloqueoById(usuarioId)
+                .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
+    }
+
+    private void agregarRol(Usuario cuenta, Role nuevo, Usuario operador, String rol) {
+        // Sin último rol se entra con el primero por orden alfabético, y el nuevo podría pasar adelante
+        if (cuenta.getUltimoRol() == null) {
+            cuenta.setUltimoRol(cuenta.getRoles().stream().map(Role::getNombre).sorted().findFirst().orElse(null));
+        }
+        cuenta.getRoles().add(nuevo);
+        registroService.registrar(operador, rol, "AGREGAR_ROL",
+                "usuario " + cuenta.getId() + ", rol " + nuevo.getNombre());
+    }
+
     // Liga la cuenta del correo o teléfono, o crea una nueva solo con el rol de apoderado
     @Transactional
     public CuentaApoderado cuentaApoderado(ApoderadoRequest datos, Long operadorId, String rol) {
@@ -127,13 +169,7 @@ public class UsuarioService {
             throw error(HttpStatus.BAD_REQUEST, "La cuenta del apoderado está inactiva");
         }
         if (cuenta.getRoles().stream().noneMatch(r -> r.getNombre().equals("ROLE_APODERADO"))) {
-            // Sin último rol se entra con el primero por orden alfabético, y el de apoderado pasaría adelante
-            if (cuenta.getUltimoRol() == null) {
-                cuenta.setUltimoRol(cuenta.getRoles().stream().map(Role::getNombre).sorted().findFirst().orElse(null));
-            }
-            cuenta.getRoles().add(apoderado);
-            registroService.registrar(operador, rol, "AGREGAR_ROL",
-                    "usuario " + cuenta.getId() + ", rol ROLE_APODERADO");
+            agregarRol(cuenta, apoderado, operador, rol);
         }
         return new CuentaApoderado(cuenta, false);
     }

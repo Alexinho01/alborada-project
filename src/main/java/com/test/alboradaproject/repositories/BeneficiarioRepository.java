@@ -2,6 +2,8 @@ package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.dto.BeneficiarioFila;
+import com.test.alboradaproject.dto.ListaFila;
+import com.test.alboradaproject.dto.OpcionResponse;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -37,6 +39,30 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
             select new com.test.alboradaproject.dto.BeneficiarioFila(b.id, b.nombre, un.nombre, b.activo)
             from Beneficiario b join b.unidad un""")
     List<BeneficiarioFila> paraPlanilla();
+
+    // La lista de la unidad: solo activos
+    @Query("""
+            select new com.test.alboradaproject.dto.ListaFila(b.id, b.nombre, un.nombre, b.rut, b.fechaNacimiento,
+                b.direccion, pa.id, pa.nombre, pa.color, b.etapa, b.fichaMedica, b.autorizaImagen,
+                b.contactoNombre, b.contactoTelefono,
+                (select count(c) from Deuda c where c.beneficiario = b and c.mesRef = :temporada
+                    and c.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
+                    and c.estado = 'PAGADO'))
+            from Beneficiario b join b.unidad un left join b.patrulla pa
+            where b.activo = true and (:todo = true or un.id = :unidadId)
+            order by un.id, b.nombre, b.id""")
+    List<ListaFila> lista(boolean todo, Long unidadId, String temporada);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.OpcionResponse(b.id, b.nombre)
+            from Beneficiario b where b.activo = true and b.unidad.id = :unidadId
+            order by b.nombre, b.id""")
+    List<OpcionResponse> activosDe(Long unidadId);
+
+    @Query("select b.unidad.id from Beneficiario b where b.id = :id")
+    Optional<Long> unidadDe(Long id);
+
+    List<Beneficiario> findByPatrullaId(Long patrullaId);
 
     // Hermanos: comparten un apoderado. Uno mismo siempre cuenta, aunque no tenga apoderado
     @Query("""
