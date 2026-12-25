@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { api } from '../../api'
+import Apoderados from '../../componentes/dirigente/Apoderados'
 import CobrosFicha from '../../componentes/dirigente/CobrosFicha'
 import { EditarContacto, EditarProgresion } from '../../componentes/dirigente/EditarFicha'
 import { Patrulla } from '../../componentes/dirigente/Tabla'
@@ -34,7 +35,6 @@ interface Props {
 }
 
 function Contenido({ persona: p, sesion, recargar }: Props) {
-  const apoderados = useCarga<{ apoderados: { id: number; nombre: string }[] }>(`/api/beneficiarios/${p.id}`)
   const [editando, setEditando] = useState<'progresion' | 'contacto'>()
   const [aviso, setAviso] = useState('')
   const edita = deUnidad(sesion.rol)
@@ -92,22 +92,7 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
               <p>Todavía no tiene contacto de emergencia.</p>
             )}
           </section>
-          <section className="caja">
-            <h2>Apoderados</h2>
-            {apoderados.error ? (
-              <Fallo mensaje={apoderados.error} reintentar={apoderados.reintentar} />
-            ) : !apoderados.datos ? (
-              <Cargando />
-            ) : !apoderados.datos.apoderados.length ? (
-              <p>No tiene apoderados.</p>
-            ) : (
-              apoderados.datos.apoderados.map((a) => (
-                <div key={a.id} className="li">
-                  <b>{a.nombre}</b>
-                </div>
-              ))
-            )}
-          </section>
+          <Apoderados id={p.id} nombre={p.nombre} edita={edita} />
         </div>
         {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && <CobrosFicha id={p.id} />}
       </div>

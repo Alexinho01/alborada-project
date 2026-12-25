@@ -33,6 +33,7 @@ export default function Mes({ mes, hoy, unidades, proximos, acciones, avisarCoin
   const antes = (new Date(`${mes}-01`).getUTCDay() + 6) % 7
   const titulo = nombreMes(mes)
   const sinFecha = proximos.filter((e) => !e.fecha)
+  const vienen = proximos.filter((e) => e.fecha).slice(0, 3)
 
   return (
     <>
@@ -84,7 +85,19 @@ export default function Mes({ mes, hoy, unidades, proximos, acciones, avisarCoin
               ) : !datos ? (
                 <Cargando />
               ) : !datos.length ? (
-                <Text display="block">No hay eventos este mes.</Text>
+                <>
+                  <Text display="block">No hay eventos este mes.</Text>
+                  {vienen.length > 0 && (
+                    <>
+                      <h3 className="vienen">Los que vienen</h3>
+                      <div className="evs">
+                        {vienen.map((e) => (
+                          <FilaEvento key={e.id} evento={e} hoy={hoy} acciones={acciones} />
+                        ))}
+                      </div>
+                    </>
+                  )}
+                </>
               ) : (
                 <div className="evs">
                   {datos.map((e) => (

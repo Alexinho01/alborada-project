@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, Navigate, useBlocker, useNavigate, useParams } from 'react-router'
-import { AlertDialog } from '@astryxdesign/core/AlertDialog'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 import { Banner } from '@astryxdesign/core/Banner'
 import { Button } from '@astryxdesign/core/Button'
 import { CheckboxInput } from '@astryxdesign/core/CheckboxInput'
@@ -8,6 +7,7 @@ import { api, type ErrorApi } from '../../api'
 import { borrador } from '../../borrador'
 import { ordenar } from '../../componentes/dirigente/orden'
 import { Cargando, Fallo } from '../../componentes/Estados'
+import SinGuardar from '../../componentes/SinGuardar'
 import Tope from '../../componentes/Tope'
 import type { Asistencia, Lista, Marca } from '../../dirigentes'
 import { fecha as fechaLarga, hoyEnChile } from '../../formato'
@@ -36,18 +36,6 @@ function Forma({ fecha, asistencia, lista }: { fecha: string; asistencia: Asiste
   const marcados = filas.filter((p) => marcas[p.id]).length
   const cambiada = sinActividad !== antes.sinActividad || filas.some((p) => marcas[p.id] !== antes.marcas[p.id])
 
-  borrador.marcas = cambiada
-  const salida = useBlocker(({ currentLocation, nextLocation }) => borrador.marcas && currentLocation.pathname !== nextLocation.pathname && nextLocation.pathname !== '/entrar')
-
-  useEffect(() => {
-    const avisar = (e: BeforeUnloadEvent) => borrador.marcas && e.preventDefault()
-    addEventListener('beforeunload', avisar)
-    return () => {
-      removeEventListener('beforeunload', avisar)
-      borrador.marcas = false
-    }
-  }, [])
-
   async function guardar() {
     if (enviando || faltan) return
     setError('')
@@ -57,7 +45,7 @@ function Forma({ fecha, asistencia, lista }: { fecha: string; asistencia: Asiste
         huboActividad: !sinActividad,
         marcas: sinActividad ? [] : filas.filter((p) => marcas[p.id]).map((p) => ({ beneficiarioId: p.id, marca: marcas[p.id] })),
       })
-      borrador.marcas = false
+      borrador.sinGuardar = ''
       irA('/asistencia', { state: { aviso: `Lista del ${fechaLarga(fecha)} guardada.` } })
     } catch (e) {
       setError((e as ErrorApi).message)
@@ -109,18 +97,7 @@ function Forma({ fecha, asistencia, lista }: { fecha: string; asistencia: Asiste
         <Button variant="primary" label="Guardar lista" isDisabled={faltan > 0} isLoading={enviando} onClick={guardar} />
         {faltan > 0 && <span className="s">{faltan === 1 ? 'Falta 1.' : `Faltan ${faltan}.`}</span>}
       </div>
-      <AlertDialog
-        isOpen={salida.state === 'blocked'}
-        onOpenChange={(abierto) => !abierto && salida.reset?.()}
-        title="¿Salir sin guardar?"
-        description="Las marcas que hiciste se van a perder."
-        cancelLabel="Seguir marcando"
-        actionLabel="Salir sin guardar"
-        onAction={() => {
-          borrador.marcas = false
-          salida.proceed?.()
-        }}
-      />
+      <SinGuardar hay={cambiada} aviso="Las marcas sin guardar se van a perder." seguir="Seguir marcando" />
     </section>
   )
 }

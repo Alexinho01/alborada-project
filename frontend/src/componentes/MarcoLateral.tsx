@@ -8,11 +8,11 @@ import { Icon } from '@astryxdesign/core/Icon'
 import { MediaTheme } from '@astryxdesign/core/theme'
 import insignia from '../tema/insignia.png'
 import { nombreRol, type Sesion } from '../tipos'
-import { esDirigente } from '../dirigentes'
+import { esDirigente, veAtrasados } from '../dirigentes'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Tarjeta } from './Iconos'
+import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
@@ -35,6 +35,7 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
   }
   if (esDirigente(rol)) {
     const paginas = [inicio, avisos, beneficiarios, { ruta: '/asistencia', nombre: 'Asistencia', icono: Asistencia }, { ruta: '/planificacion', nombre: 'Planificación', icono: Calendario }]
+    if (veAtrasados(rol)) paginas.push({ ruta: '/atrasados', nombre: 'Atrasados', icono: Reloj })
     return { paginas, abajo: ['/', '/beneficiarios', '/asistencia', '/planificacion'] }
   }
   const paginas = [

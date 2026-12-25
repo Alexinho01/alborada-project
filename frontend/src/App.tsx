@@ -15,7 +15,7 @@ import Pagos from './pantallas/Pagos'
 import PagosAncho from './pantallas/PagosAncho'
 import Perfil from './pantallas/Perfil'
 import PerfilAncho from './pantallas/PerfilAncho'
-import { deUnidad, esDirigente } from './dirigentes'
+import { deUnidad, esDirigente, veAtrasados } from './dirigentes'
 import type { Sesion } from './tipos'
 import { useComputador } from './useComputador'
 
@@ -49,6 +49,10 @@ function CalendarioApoderado({ sesion }: { sesion: Sesion }) {
     </Suspense>
   )
 }
+
+const Inscribir = lazy(() => import('./pantallas/dirigente/Inscribir'))
+const SegundoApoderado = lazy(() => import('./pantallas/dirigente/SegundoApoderado'))
+const Atrasados = lazy(() => import('./pantallas/dirigente/Atrasados'))
 
 const conPlata = (rol?: string) => rol === 'ROLE_TESORERO' || rol === 'ROLE_ADMIN'
 
@@ -141,6 +145,9 @@ export default function App() {
         <Route path="/pagos/registrar" element={soloTesorero(<RegistrarPago />)} />
         <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios />)} />
         <Route path="/beneficiarios/:id" element={soloDirigente(sesion && <Ficha sesion={sesion} />)} />
+        <Route path="/beneficiarios/inscribir" element={soloDirigente(sesion && <Inscribir sesion={sesion} />)} />
+        <Route path="/beneficiarios/:id/apoderado" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <SegundoApoderado /> : <Navigate to="/beneficiarios" replace />)} />
+        <Route path="/atrasados" element={sesion && veAtrasados(sesion.rol) ? <Atrasados sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/asistencia" element={soloDirigente(sesion && <Asistencia sesion={sesion} />)} />
         <Route path="/asistencia/:fecha" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <PasarLista /> : <Navigate to="/asistencia" replace />)} />
         <Route path="/planificacion" element={soloDirigente(sesion && <Calendario sesion={sesion} titulo="Planificación" />)} />

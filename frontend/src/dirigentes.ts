@@ -1,3 +1,5 @@
+import type { Deuda } from './tipos'
+
 export type Marca = 'VINO' | 'FALTO' | 'JUSTIFICO'
 export type Color = 'VERDE' | 'AMARILLO' | 'ROJO' | 'AZUL' | 'NARANJO' | 'MORADO'
 
@@ -46,8 +48,19 @@ export interface Asistencia {
   beneficiarios: { id: number; nombre: string; marcas: { fecha: string; marca: Marca }[]; total: number; porcentaje: number | null }[]
 }
 
+export interface Atrasado {
+  beneficiarioId: number
+  nombre: string
+  unidad: string
+  total: number
+  deudas: Deuda[]
+}
+
+export const cuantos = (n: number, cosa: string) => `${n} ${cosa}${n === 1 ? '' : 's'}`
+
 export const deUnidad = (rol: string) => rol === 'ROLE_RESPONSABLE_UNIDAD' || rol === 'ROLE_ASISTENTE_UNIDAD'
 export const deGrupo = (rol: string) => rol === 'ROLE_RESPONSABLE_GRUPO' || rol === 'ROLE_ASISTENTE_GRUPO'
+export const veAtrasados = (rol: string) => rol === 'ROLE_RESPONSABLE_UNIDAD' || deGrupo(rol)
 export const esDirigente = (rol?: string) => !!rol && (deUnidad(rol) || deGrupo(rol))
 
 // Fondo en claro y en oscuro

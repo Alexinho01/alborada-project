@@ -6,7 +6,7 @@ import { Cargando, Fallo } from '../../componentes/Estados'
 import LogoUnidad from '../../componentes/LogoUnidad'
 import Noticia from '../../componentes/Noticia'
 import Tope from '../../componentes/Tope'
-import { conPatrullas, deUnidad, ultimoSabado, type Asistencia, type Lista, type Persona } from '../../dirigentes'
+import { conPatrullas, cuantos, deUnidad, ultimoSabado, veAtrasados, type Atrasado, type Asistencia, type Lista, type Persona } from '../../dirigentes'
 import type { Evento } from '../../eventos'
 import { fecha, fechaBreve, hoyEnChile, monto } from '../../formato'
 import insignia from '../../tema/insignia.png'
@@ -107,8 +107,17 @@ function UltimaLista({ asistencia, hoy }: { asistencia: Asistencia; hoy: string 
       ) : (
         <p>Todavía no hay listas.</p>
       )}
+      {asistencia.reuniones.filter((r) => r.fecha <= hoy).slice(-4).reverse().map((r) => {
+        const delDia = asistencia.beneficiarios.flatMap((p) => p.marcas.filter((m) => m.fecha === r.fecha))
+        return (
+          <div key={r.fecha} className="li dia-lista">
+            <span>{fechaBreve(r.fecha, hoy.slice(0, 4))}</span>
+            <b>{r.huboActividad ? `${delDia.filter((m) => m.marca === 'VINO').length} de ${delDia.length}` : 'Sin actividad'}</b>
+          </div>
+        )
+      })}
       {falta && asistencia.beneficiarios.length > 0 && (
-        <div className="li" style={{ borderTop: '1px solid var(--color-border)', paddingTop: 11, marginTop: 10 }}>
+        <div className="li">
           <span>Falta pasar la lista del {fechaBreve(sabado, hoy.slice(0, 4))}</span>
           <Link className="lk" to={`/asistencia/${sabado}`}>Pasar lista</Link>
         </div>
@@ -122,6 +131,32 @@ function DeLaUnidad({ hoy }: { hoy: string }) {
   return (
     <Seccion titulo="Asistencia" enlace={{ a: '/asistencia', texto: 'Ver todo' }} carga={carga}>
       {(datos) => <UltimaLista asistencia={datos} hoy={hoy} />}
+    </Seccion>
+  )
+}
+
+function DeAtrasados({ clase }: { clase?: string }) {
+  const carga = useCarga<Atrasado[]>('/api/atrasados')
+  return (
+    <Seccion titulo="Atrasados" clase={clase} enlace={{ a: '/atrasados', texto: 'Ver todos' }} carga={carga}>
+      {(datos) =>
+        !datos.length ? (
+          <p>Nadie está atrasado.</p>
+        ) : (
+          <>
+            <p className="n sg">{monto(datos.reduce((s, a) => s + a.total, 0))}</p>
+            {datos.slice(0, 2).map((a) => (
+              <Link key={a.beneficiarioId} className="li falta" to={`/beneficiarios/${a.beneficiarioId}`}>
+                <span>
+                  <b>{a.nombre}</b>
+                  <span className="s">{cuantos(a.deudas.length, 'cobro')}</span>
+                </span>
+                <span className="rojo">{monto(a.total)}</span>
+              </Link>
+            ))}
+          </>
+        )
+      }
     </Seccion>
   )
 }
@@ -161,7 +196,10 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
   return (
     <>
       <Tope titulo={`Hola, ${sesion.nombre.split(' ')[0]}`} pestana="Inicio" detalle={`${dia[0].toUpperCase()}${dia.slice(1)} ${fecha(hoy)}`}>
-        {!grupo && <Button variant="primary" label="Pasar lista" onClick={() => irA(`/asistencia/${ultimoSabado(hoy)}`)} />}
+        <div className="acc">
+          {!grupo && <Button className="borde" label="Pasar lista" onClick={() => irA(`/asistencia/${ultimoSabado(hoy)}`)} />}
+          <Button variant="primary" label="Inscribir" onClick={() => irA('/beneficiarios/inscribir')} />
+        </div>
       </Tope>
       <div className="g">
         <Seccion titulo={grupo ? 'Todo el grupo' : `Unidad ${propia}`} carga={lista} caja="caja burdeo">
@@ -190,7 +228,8 @@ export default function Inicio({ sesion }: { sesion: Sesion }) {
         ) : (
           <DeLaUnidad hoy={hoy} />
         )}
-        <section className={grupo ? 'tres' : 'dos'}>
+        {veAtrasados(sesion.rol) && <DeAtrasados clase={grupo ? undefined : 'dos'} />}
+        <section className={grupo || !veAtrasados(sesion.rol) ? 'dos' : 'tres'}>
           <div className="cab">
             <h2>Avisos</h2>
             <Link to="/noticias">Ver todos</Link>

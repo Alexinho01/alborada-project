@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import { Button } from '@astryxdesign/core/Button'
 import { TextInput } from '@astryxdesign/core/TextInput'
 import Contactos from '../../componentes/dirigente/Contactos'
@@ -26,6 +26,7 @@ type Falta = keyof typeof faltas
 
 export default function Beneficiarios({ sesion }: { sesion: Sesion }) {
   const { datos, error, reintentar } = useCarga<Lista>('/api/lista')
+  const irA = useNavigate()
   const [parametros] = useSearchParams()
   const [uni, setUni] = useState(parametros.get('unidad') ?? '')
   const [falta, setFalta] = useState(() => (Object.keys(faltas) as Falta[]).find((k) => k === parametros.get('falta')))
@@ -46,7 +47,10 @@ export default function Beneficiarios({ sesion }: { sesion: Sesion }) {
   return (
     <>
       <Tope titulo="Beneficiarios" detalle={detalle}>
-        {conPatrullas(propia) && <Button className="borde" label="Administrar patrullas" onClick={() => setAdministrando(true)} />}
+        <div className="acc">
+          {conPatrullas(propia) && <Button className="borde" label="Administrar patrullas" onClick={() => setAdministrando(true)} />}
+          <Button variant="primary" label="Inscribir" onClick={() => irA('/beneficiarios/inscribir')} />
+        </div>
       </Tope>
       {error ? (
         <Fallo mensaje={error} reintentar={reintentar} />
