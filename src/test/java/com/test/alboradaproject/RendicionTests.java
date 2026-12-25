@@ -92,10 +92,9 @@ class RendicionTests {
     void preparar() throws Exception {
         reloj.fijar("2026-12-20");
         unidadScouts = unidad("Scouts");
-        long nino = beneficiarioService.inscribirNuevo(new InscripcionRequest("Ana", "99000090-5",
-                        LocalDate.of(2015, 3, 2), null, unidadScouts,
-                        new ApoderadoRequest("Prueba", null, "900000031")),
-                usuario("jefatura", null, "ROLE_ADMIN").getId(), "ROLE_ADMIN").id();
+        long nino = Inscribir.completo(beneficiarioService, beneficiarioRepo, "Ana", "99000090-5", null,
+                unidadScouts, new ApoderadoRequest("Apoderado Prueba", null, "900000031"),
+                usuario("jefatura", null, "ROLE_ADMIN").getId());
         // Cuotas pagadas por 30.000: 10.000 para la unidad, para el grupo y para formación
         Deuda pagada = new Deuda();
         pagada.setBeneficiario(beneficiarioRepo.findById(nino).orElseThrow());

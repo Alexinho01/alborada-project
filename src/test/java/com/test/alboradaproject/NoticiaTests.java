@@ -126,7 +126,7 @@ class NoticiaTests {
         inscribir("99000092-1", "Lobatos", "900000031");
         assertThat(titulos(apoderado)).containsExactly("Lobatos", "Scouts", "Grupo");
 
-        apoderadoService.agregar(uno, new ApoderadoRequest("Prueba", null, "900000032"), admin.getId(), "ROLE_ADMIN");
+        apoderadoService.agregar(uno, new ApoderadoRequest("Apoderado Prueba", null, "900000032"), admin.getId(), "ROLE_ADMIN");
         entityManager.flush();
         MockHttpSession segundo = entrar("900000032");
         assertThat(titulos(segundo)).containsExactly("Scouts", "Grupo");
@@ -428,9 +428,9 @@ class NoticiaTests {
     }
 
     private long inscribir(String rut, String unidad, String telefono) {
-        long id = beneficiarioService.inscribirNuevo(new InscripcionRequest("Niño", rut, LocalDate.of(2015, 3, 2), null,
-                        unidad(unidad), new ApoderadoRequest("Prueba", null, telefono)),
-                admin.getId(), "ROLE_ADMIN").id();
+        long id = Inscribir.completo(beneficiarioService, beneficiarioRepo, "Niño", rut, null,
+                unidad(unidad), new ApoderadoRequest("Apoderado Prueba", null, telefono),
+                admin.getId());
         entityManager.flush();
         return id;
     }

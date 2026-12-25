@@ -278,7 +278,7 @@ class ConsultaTests {
     @Test
     void elSegundoApoderadoVeLoMismoYAlQuitarloDejaDeVer() throws Exception {
         long id = inscribir("99000090-5", "Scouts");
-        apoderadoService.agregar(id, new ApoderadoRequest("Prueba", null, "900000032"), admin.getId(), "ROLE_ADMIN");
+        apoderadoService.agregar(id, new ApoderadoRequest("Apoderado Prueba", null, "900000032"), admin.getId(), "ROLE_ADMIN");
         Usuario segundo = cuenta("900000032");
         MockHttpSession uno = entrar(cuenta(APODERADO), APODERADO);
         MockHttpSession dos = entrar(segundo, "900000032");
@@ -392,7 +392,7 @@ class ConsultaTests {
                     .andExpect(jsonPath("$.rut").value("99000090-5"))
                     .andExpect(jsonPath("$.fechaNacimiento").value("2015-03-02"))
                     .andExpect(jsonPath("$.apoderados.length()").value(1))
-                    .andExpect(jsonPath("$.apoderados[0].nombre").value("Prueba"));
+                    .andExpect(jsonPath("$.apoderados[0].nombre").value("Apoderado Prueba"));
             assertThat(texto(detalle(sesion, scout))).doesNotContain(APODERADO, "@", "correo", "email", "telefono");
         }
 
@@ -404,7 +404,7 @@ class ConsultaTests {
                 .andExpect(jsonPath("$.rut").value(nullValue()))
                 .andExpect(jsonPath("$.fechaNacimiento").value(nullValue()))
                 .andExpect(jsonPath("$.direccion").value(nullValue()))
-                .andExpect(jsonPath("$.apoderados[0].nombre").value("Prueba"));
+                .andExpect(jsonPath("$.apoderados[0].nombre").value("Apoderado Prueba"));
         assertThat(texto(detalle(tesorero, scout))).doesNotContain("99000090", APODERADO);
 
         // Cambiando el id: igual para uno ajeno que para uno que no existe
@@ -473,9 +473,9 @@ class ConsultaTests {
     }
 
     private long inscribir(String rut, String unidad, String telefono) {
-        return beneficiarioService.inscribirNuevo(new InscripcionRequest("Niño", rut, LocalDate.of(2015, 3, 2), null,
-                        unidad(unidad), new ApoderadoRequest("Prueba", null, telefono)),
-                admin.getId(), "ROLE_ADMIN").id();
+        return Inscribir.completo(beneficiarioService, beneficiarioRepo, "Niño", rut, null,
+                unidad(unidad), new ApoderadoRequest("Apoderado Prueba", null, telefono),
+                admin.getId());
     }
 
     private Long unidad(String nombre) {

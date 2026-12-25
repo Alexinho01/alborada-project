@@ -204,8 +204,33 @@ class CorreccionesTests {
     private ResultActions corregir(MockHttpSession sesion, long id, String nombre, String rut, String nacimiento,
                                    String direccion) throws Exception {
         return enviar(sesion, put("/api/beneficiarios/" + id), ("{\"nombre\": \"%s\", \"rut\": \"%s\","
-                + " \"fechaNacimiento\": \"%s\", \"direccion\": %s}").formatted(nombre, rut, nacimiento,
+                + " \"fechaNacimiento\": %s, \"direccion\": %s}").formatted(nombre, rut,
+                nacimiento == null ? null : "\"" + nacimiento + "\"",
                 direccion == null ? null : "\"" + direccion + "\""));
+    }
+
+    @Test
+    void sinRutNiFechaSeCorrigeElNombreSeVeYSeCambiaDeUnidad() throws Exception {
+        Beneficiario nuevo = beneficiarioRepo.findById(ana).orElseThrow();
+        nuevo.setRut(null);
+        nuevo.setFechaNacimiento(null);
+        usuario("jefatura", null, "ROLE_ADMIN");
+        MockHttpSession admin = entrar("jefatura");
+
+        corregir(admin, ana, "Ana Prueba", "", null, null).andExpect(status().isNoContent());
+        assertThat(registro("EDITAR_BENEFICIARIO")).containsExactly("beneficiario " + ana + ": nombre");
+        for (String ruta : List.of("/api/beneficiarios", "/api/beneficiarios/" + ana, "/api/lista?unidadId="
+                + unidadRepo.findByNombre("Scouts").orElseThrow().getId())) {
+            leer(admin, ruta);
+        }
+        enviar(admin, post("/api/beneficiarios/" + ana + "/cambios"), "{\"tipo\": \"UNIDAD\"}")
+                .andExpect(status().isCreated());
+        leer(admin, "/api/cambios");
+        leer(admin, "/api/planilla");
+
+        corregir(admin, ana, "Ana Prueba", "99000202-9", "2015-03-02", null).andExpect(status().isNoContent());
+        corregir(admin, ana, "Ana Prueba", "", "2015-03-02", null).andExpect(status().isBadRequest());
+        corregir(admin, ana, "Ana Prueba", "99000202-9", null, null).andExpect(status().isBadRequest());
     }
 
     private long cuota(long beneficiarioId, String mes) {

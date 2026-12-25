@@ -525,9 +525,9 @@ class BeneficioTests {
     }
 
     private long inscribir(String nombre, String rut, String unidad, String telefono) {
-        return beneficiarioService.inscribirNuevo(new InscripcionRequest(nombre, rut, LocalDate.of(2015, 3, 2), null,
-                        unidad(unidad), new ApoderadoRequest("Prueba", null, telefono)),
-                admin.getId(), "ROLE_ADMIN").id();
+        return Inscribir.completo(beneficiarioService, beneficiarioRepo, nombre, rut, null,
+                unidad(unidad), new ApoderadoRequest("Apoderado Prueba", null, telefono),
+                admin.getId());
     }
 
     private Long unidad(String nombre) {

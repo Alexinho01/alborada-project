@@ -206,7 +206,7 @@ class ApoderadoTests {
 
     private long inscribir(String rut) throws Exception {
         String cuerpo = """
-                {"nombre": "Niño Ficticio", "rut": "%s", "fechaNacimiento": "2015-03-02", "unidadId": %d,
+                {"nombre": "Niño %s", "unidadId": %d,
                  "apoderado": {"nombre": "Mamá Ficticia", "telefono": "900000021"}}
                 """.formatted(rut, unidad("Scouts").getId());
         String respuesta = enviar(admin, post("/api/beneficiarios/inscribir"), cuerpo)

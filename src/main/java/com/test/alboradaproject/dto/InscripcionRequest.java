@@ -2,8 +2,6 @@ package com.test.alboradaproject.dto;
 
 import jakarta.validation.Valid;
 
-import java.time.LocalDate;
-
-public record InscripcionRequest(String nombre, String rut, LocalDate fechaNacimiento, String direccion,
-                                 Long unidadId, @Valid ApoderadoRequest apoderado) {
+// El RUT, la fecha de nacimiento y la dirección los completa después la familia
+public record InscripcionRequest(String nombre, Long unidadId, @Valid ApoderadoRequest apoderado) {
 }

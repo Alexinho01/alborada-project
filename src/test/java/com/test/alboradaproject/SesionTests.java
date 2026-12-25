@@ -230,7 +230,7 @@ class SesionTests {
         usuario("sinunidad@prueba.invalid", null, "ROLE_ASISTENTE_UNIDAD");
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
         cambiarRol(sesion, "ROLE_RESPONSABLE_UNIDAD");
-        String cuerpo = "{\"id\": 999999, \"nombre\": \"Niño\", \"rut\": \"99000001-8\"}";
+        String cuerpo = "{\"id\": 999999, \"nombre\": \"Niño Prueba\"}";
 
         inscribir(sesion, cuerpo, unidad("Scouts"), apoderado).andExpect(status().isForbidden());
         inscribir(entrar("sinunidad@prueba.invalid"), cuerpo, unidad("Lobatos"), apoderado)
@@ -270,7 +270,7 @@ class SesionTests {
         Usuario apoderado = usuario("apoderado@prueba.invalid", null, "ROLE_APODERADO");
         Unidad lobatos = unidad("Lobatos");
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
-        String cuerpo = "{\"nombre\": \"Zoila Ficticia\", \"rut\": \"99000002-6\"}";
+        String cuerpo = "{\"nombre\": \"Zoila Ficticia\"}";
 
         String respuesta = inscribir(sesion, cuerpo, lobatos, apoderado)
                 .andExpect(status().isCreated())
@@ -288,7 +288,7 @@ class SesionTests {
 
         String repetido = inscribir(sesion, cuerpo, lobatos, apoderado)
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.detail").value("Ya hay un beneficiario con ese RUT"))
+                .andExpect(jsonPath("$.detail").value("Ese beneficiario ya está inscrito con ese apoderado"))
                 .andReturn().getResponse().getContentAsString();
         assertThat(repetido).doesNotContainIgnoringCase("sql").doesNotContainIgnoringCase("insert");
     }
@@ -298,15 +298,17 @@ class SesionTests {
         Usuario apoderado = usuario("apoderado@prueba.invalid", null, "ROLE_APODERADO");
         Unidad lobatos = unidad("Lobatos");
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
-        String cuerpo = "{\"nombre\": \"Niño\", \"rut\": \"99000003-4\"}";
+        long id = inscrito(sesion, "Niño Prueba", lobatos, apoderado);
 
-        for (String malo : new String[]{"{\"rut\": \"99000003-4\"}", "{\"nombre\": \"Niño\", \"rut\": \" \"}"}) {
-            inscribir(sesion, malo, lobatos, apoderado).andExpect(status().isBadRequest())
+        for (String malo : new String[]{"{\"rut\": \"99000003-4\"}", "{\"nombre\": \" \", \"rut\": \"99000003-4\"}"}) {
+            mvc.perform(json(put("/api/beneficiarios/" + id), malo).session(sesion))
+                    .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value(
                             "El nombre y el RUT son obligatorios, de hasta 255 caracteres"));
         }
-        mvc.perform(json(post("/api/beneficiarios/inscribir"),
-                        cuerpo.replace("}", ", \"fechaNacimiento\": \"2015-03-02\", \"unidadId\": -1}")).session(sesion))
+        mvc.perform(json(post("/api/beneficiarios/inscribir"), ("{\"nombre\": \"Niño Prueba\", \"unidadId\": -1,"
+                        + " \"apoderado\": {\"nombre\": \"Apoderado Prueba\", \"correo\": \"%s\"}}")
+                        .formatted(apoderado.getEmail())).session(sesion))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.detail").value("La unidad no existe"));
     }
@@ -328,11 +330,11 @@ class SesionTests {
     void quienPuedeInscribirSegunElRolDeGrupo() throws Exception {
         Usuario apoderado = usuario("apoderado@prueba.invalid", null, "ROLE_APODERADO");
         String[][] casos = {
-                {"ROLE_TESORERO", "403", "99000005-0"}, {"ROLE_APODERADO", "403", "99000006-9"},
-                {"ROLE_RESPONSABLE_GRUPO", "201", "99000007-7"}, {"ROLE_ASISTENTE_GRUPO", "201", "99000008-5"}};
+                {"ROLE_TESORERO", "403", "Uno Prueba"}, {"ROLE_APODERADO", "403", "Dos Prueba"},
+                {"ROLE_RESPONSABLE_GRUPO", "201", "Tres Prueba"}, {"ROLE_ASISTENTE_GRUPO", "201", "Cuatro Prueba"}};
         for (String[] caso : casos) {
             usuario(caso[0].toLowerCase() + "@prueba.invalid", null, caso[0]);
-            String cuerpo = "{\"nombre\": \"Niño\", \"rut\": \"%s\"}".formatted(caso[2]);
+            String cuerpo = "{\"nombre\": \"%s\"}".formatted(caso[2]);
             inscribir(entrar(caso[0] + "@prueba.invalid"), cuerpo, unidad("Scouts"), apoderado)
                     .andExpect(status().is(Integer.parseInt(caso[1])));
         }
@@ -344,8 +346,13 @@ class SesionTests {
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
         String largo = "a".repeat(256);
 
-        inscribir(sesion, "{\"nombre\": \"A\", \"rut\": \"99000004-2\", \"direccion\": \"%s\"}".formatted(largo),
-                unidad("Scouts"), apoderado).andExpect(status().isBadRequest());
+        inscribir(sesion, "{\"nombre\": \"Ana %s\"}".formatted(largo), unidad("Scouts"), apoderado)
+                .andExpect(status().isBadRequest());
+        long id = inscrito(sesion, "Niño Prueba", unidad("Scouts"), apoderado);
+        mvc.perform(json(put("/api/beneficiarios/" + id),
+                        "{\"nombre\": \"A\", \"rut\": \"99000004-2\", \"direccion\": \"%s\"}".formatted(largo))
+                        .session(sesion))
+                .andExpect(status().isBadRequest());
         mvc.perform(json(post("/api/usuarios"),
                         "{\"nombre\": \"%s\", \"telefono\": \"900000009\", \"roles\": [\"ROLE_APODERADO\"]}"
                                 .formatted(largo)).session(sesion))
@@ -368,26 +375,31 @@ class SesionTests {
         Usuario apoderado = usuario("apoderado@prueba.invalid", null, "ROLE_APODERADO");
         Unidad lobatos = unidad("Lobatos");
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
+        long uno = inscrito(sesion, "Uno Prueba", lobatos, apoderado);
+        long otro = inscrito(sesion, "Dos Prueba", lobatos, apoderado);
 
-        inscribirRut(sesion, " 099.000.000-k ", lobatos, apoderado).andExpect(status().isCreated());
+        ponerRut(sesion, uno, " 099.000.000-k ").andExpect(status().isNoContent());
         assertThat(beneficiarioRepo.existsByRut("99000000-K")).isTrue();
         for (String otraForma : new String[]{"99000000-K", "99000000k", "99.000.000-K"}) {
-            inscribirRut(sesion, otraForma, lobatos, apoderado).andExpect(status().isConflict());
+            ponerRut(sesion, otro, otraForma).andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.detail").value("Ya hay un beneficiario con ese RUT"));
         }
     }
 
     @Test
     void elRutInvalidoEs400() throws Exception {
         Usuario apoderado = usuario("apoderado@prueba.invalid", null, "ROLE_APODERADO");
-        Unidad lobatos = unidad("Lobatos");
         MockHttpSession sesion = entrar("jefatura@prueba.invalid");
+        long id = inscrito(sesion, "Niño Prueba", unidad("Lobatos"), apoderado);
 
         for (String malo : new String[]{"99000001-1", "99.000.001", "1-9", "1 2 3", "rut 99000001-8",
                 "99000001-8x", "99/000/001-8"}) {
-            inscribirRut(sesion, malo, lobatos, apoderado).andExpect(status().isBadRequest())
+            ponerRut(sesion, id, malo).andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.detail").value("El RUT no es válido"));
         }
-        inscribirRut(sesion, "", lobatos, apoderado).andExpect(status().isBadRequest());
+        // Vacío solo vale mientras no tenga uno guardado
+        ponerRut(sesion, id, "99000001-8").andExpect(status().isNoContent());
+        ponerRut(sesion, id, "").andExpect(status().isBadRequest());
     }
 
     @Test
@@ -418,9 +430,16 @@ class SesionTests {
         assertThat(registroRepo.count()).isEqualTo(antes);
     }
 
-    private ResultActions inscribirRut(MockHttpSession sesion, String rut, Unidad unidad, Usuario apoderado)
-            throws Exception {
-        return inscribir(sesion, "{\"nombre\": \"Niño\", \"rut\": \"%s\"}".formatted(rut), unidad, apoderado);
+    private ResultActions ponerRut(MockHttpSession sesion, long id, String rut) throws Exception {
+        return mvc.perform(json(put("/api/beneficiarios/" + id),
+                "{\"nombre\": \"Niño Prueba\", \"rut\": \"%s\"}".formatted(rut)).session(sesion));
+    }
+
+    private long inscrito(MockHttpSession sesion, String nombre, Unidad unidad, Usuario apoderado) throws Exception {
+        String respuesta = inscribir(sesion, "{\"nombre\": \"%s\"}".formatted(nombre), unidad, apoderado)
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(respuesta, "$.id")).longValue();
     }
 
     private Usuario usuario(String correo, String telefono, String... roles) {
@@ -468,8 +487,8 @@ class SesionTests {
     private ResultActions inscribir(MockHttpSession sesion, String cuerpo, Unidad unidad, Usuario apoderado)
             throws Exception {
         String completo = cuerpo.substring(0, cuerpo.lastIndexOf('}'))
-                + ", \"fechaNacimiento\": \"2015-03-02\", \"unidadId\": %d".formatted(unidad.getId())
-                + ", \"apoderado\": {\"nombre\": \"Prueba\", \"correo\": \"%s\"}}".formatted(apoderado.getEmail());
+                + ", \"unidadId\": %d".formatted(unidad.getId())
+                + ", \"apoderado\": {\"nombre\": \"Apoderado Prueba\", \"correo\": \"%s\"}}".formatted(apoderado.getEmail());
         return mvc.perform(json(post("/api/beneficiarios/inscribir"), completo).session(sesion));
     }
 }

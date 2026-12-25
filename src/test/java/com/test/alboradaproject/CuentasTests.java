@@ -50,6 +50,9 @@ class CuentasTests {
     private static final String CLAVE = "clave-de-prueba";
 
     @Autowired
+    private BeneficiarioRepository beneficiarioRepo;
+
+    @Autowired
     private MockMvc mvc;
 
     @Autowired
@@ -299,10 +302,9 @@ class CuentasTests {
 
     @Test
     void elDetalleMuestraNombresYNoIds() throws Exception {
-        long nino = beneficiarioService.inscribirNuevo(new InscripcionRequest("Camila Ficticia", "99000090-5",
-                        LocalDate.of(2015, 3, 2), null, unidad("Scouts"),
-                        new ApoderadoRequest("Padre Ficticio", null, "900000031")),
-                admin.getId(), "ROLE_ADMIN").id();
+        long nino = Inscribir.completo(beneficiarioService, beneficiarioRepo, "Camila Ficticia", "99000090-5", null,
+                unidad("Scouts"), new ApoderadoRequest("Padre Ficticio", null, "900000031"),
+                admin.getId());
         entityManager.flush();
         String guardado = "beneficiario " + nino + ", unidad " + unidad("Scouts") + ", rol ROLE_COMITE, "
                 + "usuario " + rosa.getId() + ", beneficiario 987654";
@@ -319,10 +321,9 @@ class CuentasTests {
     @Test
     void cadaClaseDeIdTieneSuNombre() throws Exception {
         Long scouts = unidad("Scouts");
-        long nino = beneficiarioService.inscribirNuevo(new InscripcionRequest("Camila Ficticia", "99000090-5",
-                        LocalDate.of(2015, 3, 2), null, scouts,
-                        new ApoderadoRequest("Padre Ficticio", null, "900000031")),
-                admin.getId(), "ROLE_ADMIN").id();
+        long nino = Inscribir.completo(beneficiarioService, beneficiarioRepo, "Camila Ficticia", "99000090-5", null,
+                scouts, new ApoderadoRequest("Padre Ficticio", null, "900000031"),
+                admin.getId());
         Long cobro = cobroService.cobrar(new CobroRequest("Campamento", BigDecimal.valueOf(15000),
                 LocalDate.now().plusDays(30), scouts, false), admin.getId(), "ROLE_ADMIN").id();
         Long deuda = deudaRepo.findAll().stream()

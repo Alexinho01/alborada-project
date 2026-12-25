@@ -20,6 +20,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -67,21 +68,25 @@ public class BeneficiarioService {
         if (unidadId == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La unidad es obligatoria");
         }
-        String rut = revisarDatos(datos.nombre(), datos.rut(), datos.fechaNacimiento(), datos.direccion());
-        if (beneficiarioRepo.existsByRut(rut)) {
-            throw rutRepetido();
+        exigirNombreCompleto(datos.nombre(), "del beneficiario");
+        if (datos.apoderado() != null) {
+            exigirNombreCompleto(datos.apoderado().nombre(), "del apoderado");
         }
 
         Unidad unidad = unidadRepo.findById(unidadId).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "La unidad no existe"));
         CuentaApoderado cuenta = usuarioService.cuentaApoderado(datos.apoderado(), operadorId, rol);
         Usuario apoderado = cuenta.usuario();
+        // Sin RUT, un doble clic inscribiría y cobraría dos veces
+        String nombre = comparable(datos.nombre());
+        if (beneficiarioRepo.nombresDeApoderado(apoderado.getId()).stream()
+                .anyMatch(otro -> comparable(otro).equals(nombre))) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Ese beneficiario ya está inscrito con ese apoderado");
+        }
 
         Beneficiario beneficiario = new Beneficiario();
         beneficiario.setNombre(datos.nombre().trim());
-        beneficiario.setRut(rut);
-        beneficiario.setFechaNacimiento(datos.fechaNacimiento());
-        beneficiario.setDireccion(datos.direccion());
         beneficiario.setUnidad(unidad);
         beneficiario.getApoderados().add(apoderado);
 
@@ -93,7 +98,7 @@ public class BeneficiarioService {
                 "beneficiario " + guardado.getId() + ", unidad " + unidadId + ", apoderado " + apoderado.getId());
 
         EnlaceResponse enlace = cuenta.nueva()
-                ? usuarioService.enlazar(apoderado, operadorId, rol)
+                ? usuarioService.enlazarInscripcion(apoderado, guardado.getNombre(), unidad.getNombre(), operadorId, rol)
                 : new EnlaceResponse(null, null);
         return BeneficiarioResponse.de(guardado, ApoderadoResponse.de(apoderado, cuenta.nueva(), enlace));
     }
@@ -106,9 +111,9 @@ public class BeneficiarioService {
         if (!puedeInscribir(operadorId, rol, unidadId)) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No tienes permiso sobre este beneficiario");
         }
-        String rut = revisarDatos(datos.nombre(), datos.rut(), datos.fechaNacimiento(), datos.direccion());
         Beneficiario beneficiario = beneficiarioRepo.findConBloqueoById(id).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "El beneficiario no existe"));
+        String rut = revisarDatos(datos, beneficiario);
         String nombre = datos.nombre().trim();
         String direccion = datos.direccion() == null || datos.direccion().isBlank() ? null : datos.direccion();
 
@@ -116,13 +121,13 @@ public class BeneficiarioService {
         if (!nombre.equals(beneficiario.getNombre())) {
             cambios.add("nombre");
         }
-        if (!rut.equals(beneficiario.getRut())) {
+        if (!Objects.equals(rut, beneficiario.getRut())) {
             if (beneficiarioRepo.existsByRut(rut)) {
                 throw rutRepetido();
             }
             cambios.add("RUT");
         }
-        if (!datos.fechaNacimiento().equals(beneficiario.getFechaNacimiento())) {
+        if (!Objects.equals(datos.fechaNacimiento(), beneficiario.getFechaNacimiento())) {
             cambios.add("fecha de nacimiento");
         }
         if (!Objects.toString(direccion, "").equals(Objects.toString(beneficiario.getDireccion(), ""))) {
@@ -141,22 +146,45 @@ public class BeneficiarioService {
                 "beneficiario " + id + ": " + String.join(", ", cambios));
     }
 
-    // Lo que valida la inscripción y la corrección; devuelve el RUT normalizado
-    private String revisarDatos(String nombre, String rutEscrito, LocalDate nacimiento, String direccion) {
-        if (!textoValido(nombre) || !textoValido(rutEscrito)) {
+    private void exigirNombreCompleto(String nombre, String deQuien) {
+        if (nombre == null || nombre.strip().split("(?U)\\s+").length < 2) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe el nombre y el apellido " + deQuien);
+        }
+        if (nombre.length() > 255) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El nombre no puede pasar de 255 caracteres");
+        }
+    }
+
+    // Sin mayúsculas, tildes ni espacios de más; la ñ sigue siendo otra letra
+    private String comparable(String nombre) {
+        return Normalizer.normalize(nombre, Normalizer.Form.NFD)
+                .replaceAll("[\\u0300\\u0301\\u0308]", "")
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("(?U)\\s+", " ")
+                .strip();
+    }
+
+    // El RUT y la fecha pueden venir vacíos solo si todavía no se han guardado. Devuelve el RUT normalizado
+    private String revisarDatos(CorreccionRequest datos, Beneficiario actual) {
+        boolean sinRut = datos.rut() == null || datos.rut().isBlank();
+        if (!textoValido(datos.nombre()) || (sinRut ? actual.getRut() != null : !textoValido(datos.rut()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
                     "El nombre y el RUT son obligatorios, de hasta 255 caracteres");
         }
-        if (direccion != null && direccion.length() > 255) {
+        if (datos.direccion() != null && datos.direccion().length() > 255) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La dirección no puede pasar de 255 caracteres");
         }
-        if (nacimiento == null) {
+        LocalDate nacimiento = datos.fechaNacimiento();
+        if (nacimiento == null && actual.getFechaNacimiento() != null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento es obligatoria");
         }
-        if (nacimiento.isAfter(LocalDate.now(reloj))) {
+        if (nacimiento != null && nacimiento.isAfter(LocalDate.now(reloj))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La fecha de nacimiento no puede ser futura");
         }
-        String rut = normalizarRut(rutEscrito);
+        if (sinRut) {
+            return null;
+        }
+        String rut = normalizarRut(datos.rut());
         if (rut == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El RUT no es válido");
         }

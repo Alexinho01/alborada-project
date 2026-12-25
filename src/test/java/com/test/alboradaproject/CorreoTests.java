@@ -51,7 +51,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class CorreoTests {
 
     private static final String CLAVE = "clave-de-prueba";
-    private static final String RUT = "99000204-5";
+    private static final String NINO = "Niño Del Correo";
 
     @Autowired
     private MockMvc mvc;
@@ -108,7 +108,7 @@ class CorreoTests {
             List<Usuario> mios = usuarioRepo.findAll().stream()
                     .filter(u -> u.getEmail() != null && u.getEmail().startsWith("correo-")
                             || "+56900000066".equals(u.getTelefono())).toList();
-            beneficiarioRepo.findAll().stream().filter(b -> b.getRut().equals(RUT)).forEach(b -> {
+            beneficiarioRepo.findAll().stream().filter(b -> b.getNombre().equals(NINO)).forEach(b -> {
                 deudaRepo.deleteAll(deudaRepo.findByBeneficiarioId(b.getId()));
                 beneficiarioRepo.delete(b);
             });
@@ -172,7 +172,7 @@ class CorreoTests {
                 HttpStatus.CREATED);
 
         assertThat(JsonPath.<String>read(inscrito, "$.apoderado.correo")).isEqualTo("FALLO");
-        assertThat(beneficiarioRepo.existsByRut(RUT)).isTrue();
+        assertThat(beneficiarioRepo.findAll().stream().anyMatch(b -> b.getNombre().equals(NINO))).isTrue();
         String enlace = JsonPath.read(inscrito, "$.apoderado.enlace");
         pedir(new MockHttpSession(), post("/api/contrasena"), "{\"codigo\": \"%s\", \"contrasena\": \"%s\"}"
                 .formatted(enlace.substring(enlace.indexOf('=') + 1), CLAVE), HttpStatus.NO_CONTENT);
@@ -206,7 +206,7 @@ class CorreoTests {
         pedir(admin, post("/api/beneficiarios/inscribir"), inscripcion("correo-mama@prueba.invalid"),
                 HttpStatus.CONFLICT);
 
-        assertThat(beneficiarioRepo.existsByRut(RUT)).isFalse();
+        assertThat(beneficiarioRepo.findAll().stream().anyMatch(b -> b.getNombre().equals(NINO))).isFalse();
         verify(correo, never()).send(any(MimeMessage.class));
     }
 
@@ -240,9 +240,9 @@ class CorreoTests {
     }
 
     private String inscripcion(String correoApoderado) {
-        return ("{\"nombre\": \"Niño\", \"rut\": \"%s\", \"fechaNacimiento\": \"2015-03-02\", \"unidadId\": %d,"
-                + " \"apoderado\": {\"nombre\": \"Mamá\", \"correo\": \"%s\"}}")
-                .formatted(RUT, unidadRepo.findByNombre("Scouts").orElseThrow().getId(), correoApoderado);
+        return ("{\"nombre\": \"%s\", \"unidadId\": %d,"
+                + " \"apoderado\": {\"nombre\": \"Mamá Ficticia\", \"correo\": \"%s\"}}")
+                .formatted(NINO, unidadRepo.findByNombre("Scouts").orElseThrow().getId(), correoApoderado);
     }
 
     private String pedir(MockHttpSession sesion, MockHttpServletRequestBuilder pedido, String cuerpo,

@@ -270,10 +270,9 @@ class PlanillaTests {
     }
 
     private long inscribir(String nombre, String rut, String unidad) {
-        return beneficiarioService.inscribirNuevo(new InscripcionRequest(nombre, rut, LocalDate.of(2015, 3, 2),
-                        "Calle 1", unidadRepo.findByNombre(unidad).orElseThrow().getId(),
-                        new ApoderadoRequest("Prueba", null, "900000031")),
-                admin.getId(), "ROLE_ADMIN").id();
+        return Inscribir.completo(beneficiarioService, beneficiarioRepo, nombre, rut, "Calle 1",
+                unidadRepo.findByNombre(unidad).orElseThrow().getId(), new ApoderadoRequest("Apoderado Prueba", null, "900000031"),
+                admin.getId());
     }
 
     private void pagarCuota(long beneficiarioId, String mes) {

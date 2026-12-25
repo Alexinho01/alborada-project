@@ -269,10 +269,9 @@ class CobroTests {
 
     private long inscribir(String dia, String rut) {
         reloj.fijar(dia);
-        return beneficiarioService.inscribirNuevo(new InscripcionRequest("Niño", rut, LocalDate.of(2015, 3, 2), null,
-                        unidadRepo.findByNombre("Scouts").orElseThrow().getId(),
-                        new ApoderadoRequest("Prueba", null, "900000031")),
-                admin.getId(), "ROLE_ADMIN").id();
+        return Inscribir.completo(beneficiarioService, beneficiarioRepo, "Niño", rut, null,
+                unidadRepo.findByNombre("Scouts").orElseThrow().getId(), new ApoderadoRequest("Apoderado Prueba", null, "900000031"),
+                admin.getId());
     }
 
     private void crearEl(String dia) {

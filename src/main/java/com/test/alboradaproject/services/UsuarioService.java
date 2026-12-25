@@ -325,7 +325,19 @@ public class UsuarioService {
         String enlace = enlaceService.crear(usuario);
         registroService.registrar(usuarioRepo.getReferenceById(operadorId), rol, "GENERAR_ENLACE",
                 "usuario " + usuario.getId());
-        return new EnlaceResponse(enlace, whatsapp(usuario, enlace));
+        return new EnlaceResponse(enlace, whatsapp(usuario, "Hola " + usuario.getNombre()
+                + ", crea tu contraseña de Alborada con este enlace (dura 48 horas y sirve una sola vez): " + enlace));
+    }
+
+    // El primer enlace de un apoderado: el mensaje de WhatsApp dice además a quién se inscribió
+    @Transactional
+    public EnlaceResponse enlazarInscripcion(Usuario apoderado, String beneficiario, String unidad,
+                                             Long operadorId, String rol) {
+        String enlace = enlazar(apoderado, operadorId, rol).enlace();
+        String primerNombre = apoderado.getNombre().strip().split("(?U)\\s+")[0];
+        return new EnlaceResponse(enlace, whatsapp(apoderado, "Hola " + primerNombre + ". Inscribimos a "
+                + beneficiario + " en " + unidad + " del grupo Alborada. Entra aquí para crear tu contraseña y "
+                + "completar sus datos (el enlace dura 48 horas y sirve una sola vez): " + enlace));
     }
 
     private Contacto validarContacto(String nombre, String correo, String telefono) {
@@ -378,12 +390,10 @@ public class UsuarioService {
         }
     }
 
-    private String whatsapp(Usuario usuario, String enlace) {
+    private String whatsapp(Usuario usuario, String mensaje) {
         if (usuario.getTelefono() == null) {
             return null;
         }
-        String mensaje = "Hola " + usuario.getNombre() + ", crea tu contraseña de Alborada con este enlace "
-                + "(dura 48 horas y sirve una sola vez): " + enlace;
         // URLEncoder escribe los espacios como "+", que WhatsApp puede mostrar tal cual
         return "https://wa.me/" + usuario.getTelefono().replace("+", "") + "?text="
                 + URLEncoder.encode(mensaje, StandardCharsets.UTF_8).replace("+", "%20");

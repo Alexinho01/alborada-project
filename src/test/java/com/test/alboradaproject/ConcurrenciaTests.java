@@ -300,34 +300,45 @@ class ConcurrenciaTests {
     }
 
     @Test
-    void dosInscripcionesSimultaneasConElMismoRutDanUnaYUnConflicto() throws Exception {
-        sinCandado();
+    void dosCorreccionesSimultaneasConElMismoRutDanUnaYUnConflicto() throws Exception {
+        Long[] ids = {inscribirEnMayo("99000010-7"), inscribirEnMayo("99000011-5")};
         // Ambas creen que el RUT está libre, así decide la restricción de la base
         CyclicBarrier juntas = new CyclicBarrier(2);
         doAnswer(llamada -> {
             juntas.await(10, TimeUnit.SECONDS);
             return false;
         }).when(beneficiarioRepo).existsByRut("99000010-7");
+        AtomicInteger turno = new AtomicInteger();
+
         assertThat(aLaVez(() -> {
-            beneficiarioService.inscribirNuevo(inscripcion("99000010-7", usuario.getEmail(), null),
-                    usuario.getId(), "ROLE_ADMIN");
+            beneficiarioService.corregir(ids[turno.getAndIncrement()], new CorreccionRequest("Niño Prueba",
+                    "99000010-7", LocalDate.of(2015, 3, 2), null), usuario.getId(), "ROLE_ADMIN");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
     }
 
     @Test
+    void dosInscripcionesIgualesALaVezDejanUna() throws Exception {
+        demorar("INSCRIBIR_BENEFICIARIO");
+
+        assertThat(aLaVez(() -> {
+            beneficiarioService.inscribirNuevo(inscripcion("99000012-3", usuario.getEmail(), null),
+                    usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(beneficiarioRepo.nombresDeApoderado(usuario.getId())).containsExactly("Niño 99000012-3");
+    }
+
+    @Test
     void siFallaDespuesDeCrearLaCuentaNoQuedaNada() {
-        beneficiarioService.inscribirNuevo(inscripcion("99000011-5", usuario.getEmail(), null),
-                usuario.getId(), "ROLE_ADMIN");
-        // Sin la consulta previa, el RUT repetido falla con la cuenta nueva ya creada
-        doReturn(false).when(beneficiarioRepo).existsByRut("99000011-5");
+        doThrow(new ResponseStatusException(HttpStatus.CONFLICT)).when(registroService)
+                .registrar(any(), any(), endsWith("INSCRIBIR_BENEFICIARIO"), any());
         long enlaces = enlaceRepo.count();
         long deudas = deudaRepo.count();
 
         assertThatThrownBy(() -> beneficiarioService.inscribirNuevo(
                 inscripcion("99000011-5", null, "900000078"), usuario.getId(), "ROLE_ADMIN"))
-                .isInstanceOf(ResponseStatusException.class)
-                .hasMessageContaining("Ya hay un beneficiario con ese RUT");
+                .isInstanceOf(ResponseStatusException.class);
 
         assertThat(usuarioRepo.findByTelefono("+56900000078")).isEmpty();
         assertThat(enlaceRepo.count()).isEqualTo(enlaces);
@@ -404,10 +415,10 @@ class ConcurrenciaTests {
                 .orElseThrow().getApoderados().stream().map(Usuario::getId).toList());
     }
 
-    private InscripcionRequest inscripcion(String rut, String correo, String telefono) {
-        return new InscripcionRequest("Niño", rut, LocalDate.of(2015, 3, 2), null,
-                unidadRepo.findByNombre("Scouts").orElseThrow().getId(),
-                new ApoderadoRequest("Prueba", correo, telefono));
+    private InscripcionRequest inscripcion(String clave, String correo, String telefono) {
+        // La clave va en el nombre: dos hijos del mismo apoderado no pueden llamarse igual
+        return new InscripcionRequest("Niño " + clave, unidadRepo.findByNombre("Scouts").orElseThrow().getId(),
+                new ApoderadoRequest("Apoderado Prueba", correo, telefono));
     }
 
     @Test

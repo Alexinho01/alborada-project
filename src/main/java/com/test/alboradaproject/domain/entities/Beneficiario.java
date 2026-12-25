@@ -21,7 +21,8 @@ public class Beneficiario {
     @Column(nullable = false)
     private String nombre;
 
-    @Column(nullable = false, unique = true)
+    // Vacío hasta que la familia lo complete
+    @Column(unique = true)
     private String rut;
 
     private LocalDate fechaNacimiento;

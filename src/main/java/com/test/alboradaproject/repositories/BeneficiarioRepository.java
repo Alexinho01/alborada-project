@@ -101,4 +101,7 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
 
     @Query("select b.id from Beneficiario b join b.apoderados a where a.id = :apoderadoId")
     List<Long> idsDeApoderado(Long apoderadoId);
+
+    @Query("select b.nombre from Beneficiario b join b.apoderados a where a.id = :apoderadoId")
+    List<String> nombresDeApoderado(Long apoderadoId);
 }

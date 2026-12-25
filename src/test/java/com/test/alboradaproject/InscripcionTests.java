@@ -18,7 +18,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -53,6 +54,9 @@ class InscripcionTests {
     private EnlaceAccesoRepository enlaceRepo;
 
     @Autowired
+    private DeudaRepository deudaRepo;
+
+    @Autowired
     private RegistroCambioRepository registroRepo;
 
     @Autowired
@@ -69,7 +73,7 @@ class InscripcionTests {
     @Test
     void deInscribirConCuentaNuevaHastaEntrarComoApoderado() throws Exception {
         String cuerpo = """
-                {"nombre": "Zoila Ficticia", "rut": "99000020-4", "fechaNacimiento": "2015-03-02", "unidadId": %d,
+                {"nombre": "Zoila Ficticia", "unidadId": %d,
                  "roles": ["ROLE_ADMIN"],
                  "apoderado": {"nombre": "Ramona Inventada", "telefono": "9 0000 0011", "roles": ["ROLE_ADMIN"]}}
                 """.formatted(unidad("Lobatos").getId());
@@ -93,8 +97,7 @@ class InscripcionTests {
                 .contains("CREAR_USUARIO", "GENERAR_ENLACE", "INSCRIBIR_BENEFICIARIO");
         String codigo = enlace.split("codigo=")[1];
         assertThat(registroRepo.findAll()).extracting(RegistroCambio::getDetalle).filteredOn(d -> d != null)
-                .noneMatch(d -> d.contains("Zoila") || d.contains("Ramona") || d.contains("99000020-4")
-                        || d.contains("900000011") || d.contains(codigo));
+                .noneMatch(d -> d.contains("Zoila") || d.contains("Ramona") || d.contains("900000011") || d.contains(codigo));
 
         enviar(new MockHttpSession(), "/api/contrasena",
                 "{\"codigo\": \"%s\", \"contrasena\": \"%s\"}".formatted(codigo, CLAVE))
@@ -109,8 +112,8 @@ class InscripcionTests {
         long enlaces = enlaceRepo.count();
 
         String[][] casos = {
-                {"99000021-2", "\"correo\": \"Mama@prueba.invalid\""},
-                {"99000022-0", "\"telefono\": \"900000012\""}};
+                {"Uno Prueba", "\"correo\": \"Mama@prueba.invalid\""},
+                {"Dos Prueba", "\"telefono\": \"900000012\""}};
         for (String[] caso : casos) {
             inscribir(admin, caso[0], "\"nombre\": \"Otro Nombre\", " + caso[1])
                     .andExpect(status().isCreated())
@@ -131,7 +134,7 @@ class InscripcionTests {
         dirigente.setUnidad(unidad("Scouts"));
         String hash = dirigente.getContrasena();
 
-        inscribir(admin, "99000023-9", "\"nombre\": \"Prueba\", \"correo\": \"dirigente@prueba.invalid\"")
+        inscribir(admin, "Niño Prueba", "\"nombre\": \"Cuenta Prueba\", \"correo\": \"dirigente@prueba.invalid\"")
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.apoderado.enlace").isEmpty());
 
@@ -156,7 +159,7 @@ class InscripcionTests {
                 "\"correo\": \"nadie@prueba.invalid\", \"telefono\": \"900000013\""};
         Set<String> respuestas = new HashSet<>();
         for (String contacto : casos) {
-            respuestas.add(inscribir(admin, "99000024-7", "\"nombre\": \"A\", " + contacto)
+            respuestas.add(inscribir(admin, "Niño Prueba", "\"nombre\": \"Ana Prueba\", " + contacto)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.detail")
                             .value("El correo y el teléfono no corresponden a una misma cuenta"))
@@ -164,7 +167,7 @@ class InscripcionTests {
         }
         assertThat(respuestas).hasSize(1);
 
-        inscribir(admin, "99000024-7", "\"nombre\": \"A\", \"correo\": \"dos@prueba.invalid\", \"telefono\": \"900000014\"")
+        inscribir(admin, "Niño Prueba", "\"nombre\": \"Ana Prueba\", \"correo\": \"dos@prueba.invalid\", \"telefono\": \"900000014\"")
                 .andExpect(status().isCreated());
         assertThat(soloCorreo.getTelefono()).isNull();
     }
@@ -173,7 +176,7 @@ class InscripcionTests {
     void unaCuentaInactivaEs400() throws Exception {
         usuario("inactivo@prueba.invalid", null, "ROLE_APODERADO").setActivo(false);
 
-        inscribir(admin, "99000025-5", "\"nombre\": \"A\", \"correo\": \"inactivo@prueba.invalid\"")
+        inscribir(admin, "Niño Prueba", "\"nombre\": \"Ana Prueba\", \"correo\": \"inactivo@prueba.invalid\"")
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("La cuenta del apoderado está inactiva"));
     }
@@ -181,17 +184,17 @@ class InscripcionTests {
     @Test
     void losDatosQueFaltanSon400() throws Exception {
         long id = unidad("Lobatos").getId();
-        String base = "{\"nombre\": \"A\", \"rut\": \"99000026-3\", \"unidadId\": " + id;
-        String apoderado = ", \"apoderado\": {\"nombre\": \"A\", \"telefono\": \"900000015\"}}";
-        String manana = LocalDate.now().plusDays(1).toString();
+        String base = "{\"nombre\": \"Ana Prueba\", \"unidadId\": " + id;
+        String apoderado = ", \"apoderado\": {\"nombre\": \"Rosa Prueba\", \"telefono\": \"900000015\"}}";
+        String sinNombre = "Escribe el nombre y el apellido del ";
         String[][] casos = {
-                {base + apoderado, "La fecha de nacimiento es obligatoria"},
-                {base + ", \"fechaNacimiento\": \"" + manana + "\"" + apoderado,
-                        "La fecha de nacimiento no puede ser futura"},
-                {base + ", \"fechaNacimiento\": \"2015-03-02\"}", "Faltan los datos del apoderado"},
-                {base + ", \"fechaNacimiento\": \"2015-03-02\", \"apoderado\": {\"telefono\": \"900000015\"}}",
-                        "El nombre es obligatorio"},
-                {base + ", \"fechaNacimiento\": \"2015-03-02\", \"apoderado\": {\"nombre\": \"A\"}}",
+                {"{\"unidadId\": " + id + apoderado, sinNombre + "beneficiario"},
+                {"{\"nombre\": \" Ana \", \"unidadId\": " + id + apoderado, sinNombre + "beneficiario"},
+                {base + "}", "Faltan los datos del apoderado"},
+                {base + ", \"apoderado\": {\"telefono\": \"900000015\"}}", sinNombre + "apoderado"},
+                {base + ", \"apoderado\": {\"nombre\": \"Rosa\", \"telefono\": \"900000015\"}}", sinNombre + "apoderado"},
+                {base + ", \"apoderado\": {\"nombre\": \"Rosa Prueba\"}}", "Ingresa un correo o un teléfono"},
+                {base + ", \"apoderado\": {\"nombre\": \"Rosa Prueba\", \"correo\": \"\", \"telefono\": \" \"}}",
                         "Ingresa un correo o un teléfono"}};
 
         for (String[] caso : casos) {
@@ -204,18 +207,75 @@ class InscripcionTests {
     @Test
     void sinUnidadEs400() throws Exception {
         enviar(admin, """
-                {"nombre": "A", "rut": "99000050-6", "fechaNacimiento": "2015-03-02",
-                 "apoderado": {"nombre": "A", "telefono": "900000015"}}
+                {"nombre": "Ana Prueba", "apoderado": {"nombre": "Rosa Prueba", "telefono": "900000015"}}
                 """)
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.detail").value("La unidad es obligatoria"));
     }
 
     @Test
+    void sinRutQuedanCreadosYElSegundoNoChoca() throws Exception {
+        long deudas = deudaRepo.count();
+        long enlaces = enlaceRepo.count();
+
+        for (String nombre : new String[]{"Ana Prueba", "Beto Prueba"}) {
+            String respuesta = enviar(admin, """
+                    {"nombre": "%s", "unidadId": %d,
+                     "apoderado": {"nombre": "Rosa Prueba", "correo": "%s@prueba.invalid"}}
+                    """.formatted(nombre, unidad("Scouts").getId(), nombre.substring(0, 3).strip()))
+                    .andExpect(status().isCreated())
+                    .andReturn().getResponse().getContentAsString();
+            long id = ((Number) JsonPath.read(respuesta, "$.id")).longValue();
+            var guardado = beneficiarioRepo.findById(id).orElseThrow();
+            assertThat(guardado.getRut()).isNull();
+            assertThat(guardado.getFechaNacimiento()).isNull();
+            assertThat(deudaRepo.findByBeneficiarioId(id)).isNotEmpty();
+        }
+        assertThat(enlaceRepo.count()).isEqualTo(enlaces + 2);
+        assertThat(deudaRepo.count()).isGreaterThan(deudas);
+    }
+
+    @Test
+    void elMismoNombreConElMismoApoderadoEs409SinCobrosNuevos() throws Exception {
+        String apoderado = "\"nombre\": \"Rosa Prueba\", \"telefono\": \"900000018\"";
+        inscribir(admin, "José  Muñoz", apoderado).andExpect(status().isCreated());
+        long deudas = deudaRepo.count();
+        long beneficiarios = beneficiarioRepo.count();
+
+        inscribir(admin, " jose MUÑOZ ", apoderado).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Ese beneficiario ya está inscrito con ese apoderado"));
+        assertThat(deudaRepo.count()).isEqualTo(deudas);
+        assertThat(beneficiarioRepo.count()).isEqualTo(beneficiarios);
+
+        // Muñoz y Munoz no son el mismo apellido
+        inscribir(admin, "José Munoz", apoderado).andExpect(status().isCreated());
+    }
+
+    @Test
+    void elWhatsappAlInscribirDiceAQuienYAlReenviarEsElDeSiempre() throws Exception {
+        String respuesta = inscribir(admin, "Zoila Ficticia",
+                "\"nombre\": \"Ramona Inventada\", \"telefono\": \"900000019\"")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String enlace = JsonPath.read(respuesta, "$.apoderado.enlace");
+        assertThat(mensaje(JsonPath.read(respuesta, "$.apoderado.whatsapp"))).isEqualTo("Hola Ramona. Inscribimos a "
+                + "Zoila Ficticia en Scouts del grupo Alborada. Entra aquí para crear tu contraseña y completar sus "
+                + "datos (el enlace dura 48 horas y sirve una sola vez): " + enlace);
+
+        String otra = enviar(admin, "/api/usuarios/" + usuarioRepo.findByTelefono("+56900000019").orElseThrow()
+                .getId() + "/enlace", "").andReturn().getResponse().getContentAsString();
+        assertThat(mensaje(JsonPath.read(otra, "$.whatsapp"))).startsWith(
+                "Hola Ramona Inventada, crea tu contraseña de Alborada con este enlace ");
+    }
+
+    private String mensaje(String whatsapp) {
+        return URLDecoder.decode(whatsapp.substring(whatsapp.indexOf("?text=") + 6), StandardCharsets.UTF_8);
+    }
+
+    @Test
     void unDirigenteQueNuncaEligioRolSigueEntrandoConElSuyo() throws Exception {
         usuario("dirigente@prueba.invalid", null, "ROLE_RESPONSABLE_UNIDAD").setUnidad(unidad("Scouts"));
 
-        inscribir(admin, "99000050-6", "\"nombre\": \"A\", \"correo\": \"dirigente@prueba.invalid\"")
+        inscribir(admin, "Niño Prueba", "\"nombre\": \"Ana Prueba\", \"correo\": \"dirigente@prueba.invalid\"")
                 .andExpect(status().isCreated());
 
         login("dirigente@prueba.invalid").andExpect(status().isOk())
@@ -234,7 +294,7 @@ class InscripcionTests {
             MockHttpSession sesion = entrar(correo + "@prueba.invalid");
             // Responde igual con un teléfono nuevo que con uno que ya tiene cuenta
             for (String telefono : new String[]{"900000017", "900000016"}) {
-                inscribir(sesion, "99000027-1", "\"nombre\": \"A\", \"telefono\": \"" + telefono + "\"")
+                inscribir(sesion, "Niño Prueba", "\"nombre\": \"Ana Prueba\", \"telefono\": \"" + telefono + "\"")
                         .andExpect(status().isForbidden());
             }
         }
@@ -243,10 +303,10 @@ class InscripcionTests {
         assertThat(beneficiarioRepo.count()).isEqualTo(beneficiarios);
     }
 
-    private ResultActions inscribir(MockHttpSession sesion, String rut, String apoderado) throws Exception {
+    private ResultActions inscribir(MockHttpSession sesion, String nombre, String apoderado) throws Exception {
         return enviar(sesion, """
-                {"nombre": "Niño", "rut": "%s", "fechaNacimiento": "2015-03-02", "unidadId": %d, "apoderado": {%s}}
-                """.formatted(rut, unidad("Scouts").getId(), apoderado));
+                {"nombre": "%s", "unidadId": %d, "apoderado": {%s}}
+                """.formatted(nombre, unidad("Scouts").getId(), apoderado));
     }
 
     private ResultActions enviar(MockHttpSession sesion, String cuerpo) throws Exception {
