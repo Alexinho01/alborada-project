@@ -28,6 +28,6 @@ public record ListaResponse(List<Cobro> cobros, List<Persona> beneficiarios, Lis
     public record Persona(Long id, String nombre, String unidad, String rut, LocalDate fechaNacimiento, Integer edad,
                           String direccion, Patrulla patrulla, String etapa, String etapaCorresponde,
                           boolean credencialPagada, boolean fichaMedica, boolean autorizaImagen, Contacto contacto,
-                          BigDecimal atrasado, List<Pago> pagos) {
+                          BigDecimal atrasado, List<Pago> pagos, boolean faltanDatos) {
     }
 }

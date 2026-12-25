@@ -32,6 +32,7 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.POST, "/api/sesion", "/api/contrasena").permitAll()
                         // Lo único que abre el rol del comité: su sesión, los eventos y su propia credencial
                         .requestMatchers("/api/sesion/**", "/api/eventos/**", "/api/mis-deudas").authenticated()
+                        .requestMatchers("/api/mis-datos").hasAuthority("ROLE_APODERADO")
                         .requestMatchers("/api/usuarios/**", "/api/registro-cambios/**").hasAuthority("ROLE_ADMIN")
                         .requestMatchers("/api/rendiciones/tesorero-unidad").hasAuthority("ROLE_RESPONSABLE_UNIDAD")
                         .requestMatchers("/api/rendiciones/unidad", "/api/rendiciones/compras",

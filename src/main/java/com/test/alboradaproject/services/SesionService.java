@@ -53,22 +53,32 @@ public class SesionService {
             encoder.matches(contrasena, hashFalso);
             throw datosIncorrectos();
         }
-        if (u.getBloqueadoHasta() != null && u.getBloqueadoHasta().isAfter(LocalDateTime.now())) {
-            // Sin esto, responder más rápido delata que la cuenta existe
-            encoder.matches(contrasena, hashFalso);
-            throw datosIncorrectos();
-        }
-        if (!encoder.matches(contrasena, u.getContrasena())) {
-            sumarIntento(u);
+        if (!contrasenaCorrecta(u, contrasena)) {
             throw datosIncorrectos();
         }
 
-        u.setIntentosFallidos(0);
-        u.setBloqueadoHasta(null);
         List<String> roles = u.getRoles().stream().map(Role::getNombre).sorted().toList();
         String rol = roles.contains(u.getUltimoRol()) ? u.getUltimoRol() : roles.getFirst();
         registroService.registrar(u, rol, "ENTRAR", null);
-        return SesionResponse.de(u, rol);
+        return respuesta(u, rol);
+    }
+
+    // Cuenta los intentos y bloquea. No lanza error, para que el intento quede guardado.
+    // La cuenta llega bloqueada en la base, para que dos intentos a la vez cuenten dos
+    @Transactional
+    public boolean contrasenaCorrecta(Usuario u, String contrasena) {
+        if (u.getBloqueadoHasta() != null && u.getBloqueadoHasta().isAfter(LocalDateTime.now())) {
+            // Sin esto, responder más rápido delata que la cuenta existe
+            encoder.matches(contrasena, hashFalso);
+            return false;
+        }
+        if (!encoder.matches(contrasena, u.getContrasena())) {
+            sumarIntento(u);
+            return false;
+        }
+        u.setIntentosFallidos(0);
+        u.setBloqueadoHasta(null);
+        return true;
     }
 
     @Transactional(readOnly = true)
@@ -80,7 +90,7 @@ public class SesionService {
 
     @Transactional(readOnly = true)
     public SesionResponse ver(Long usuarioId, String rol) {
-        return SesionResponse.de(usuarioRepo.findById(usuarioId).orElseThrow(), rol);
+        return respuesta(usuarioRepo.findById(usuarioId).orElseThrow(), rol);
     }
 
     @Transactional
@@ -91,7 +101,7 @@ public class SesionService {
         }
         u.setUltimoRol(rolNuevo);
         registroService.registrar(u, rolActual, "CAMBIAR_ROL", "a " + rolNuevo);
-        return SesionResponse.de(u, rolNuevo);
+        return respuesta(u, rolNuevo);
     }
 
     @Transactional
@@ -122,6 +132,10 @@ public class SesionService {
                 sesiones.getAllSessions(principal, false).forEach(SessionInformation::expireNow);
             }
         }
+    }
+
+    private SesionResponse respuesta(Usuario u, String rol) {
+        return SesionResponse.de(u, rol, rol.equals("ROLE_APODERADO") && usuarioRepo.faltanDatos(u.getId()));
     }
 
     private Usuario buscar(String usuario) {

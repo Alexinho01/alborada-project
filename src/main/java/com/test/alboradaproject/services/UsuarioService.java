@@ -50,7 +50,7 @@ public class UsuarioService {
     public record CuentaApoderado(Usuario usuario, boolean nueva) {
     }
 
-    private record Contacto(String nombre, String correo, String telefono) {
+    record Contacto(String nombre, String correo, String telefono) {
     }
 
     // Devuelve +569XXXXXXXX, o null si no es un celular chileno
@@ -284,7 +284,7 @@ public class UsuarioService {
         return roles.stream().anyMatch(r -> r.endsWith("_UNIDAD"));
     }
 
-    private static boolean distintos(String uno, String otro) {
+    static boolean distintos(String uno, String otro) {
         return uno == null ? otro != null : !uno.equalsIgnoreCase(otro);
     }
 
@@ -340,7 +340,7 @@ public class UsuarioService {
                 + "completar sus datos (el enlace dura 48 horas y sirve una sola vez): " + enlace));
     }
 
-    private Contacto validarContacto(String nombre, String correo, String telefono) {
+    Contacto validarContacto(String nombre, String correo, String telefono) {
         if (vacio(nombre)) {
             throw error(HttpStatus.BAD_REQUEST, "El nombre es obligatorio");
         }

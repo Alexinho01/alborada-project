@@ -4,6 +4,7 @@ import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.CuentaFila;
 import com.test.alboradaproject.dto.OpcionResponse;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -15,6 +16,17 @@ import java.util.Optional;
 @Repository
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     Optional<Usuario> findByEmail(String email);
+
+    // Le falta algo obligatorio al apoderado o a alguno de sus beneficiarios activos (HU051)
+    @Query("""
+            select count(u) > 0 from Usuario u
+            where u.id = :id and (u.rut is null or u.nombre is null or trim(u.nombre) not like '% %'
+                or (u.email is null and u.telefono is null)
+                or exists (select b.id from Beneficiario b join b.apoderados a
+                    where a = u and b.activo = true and (b.rut is null or b.fechaNacimiento is null
+                        or b.nacionalidad is null or b.genero is null or trim(b.nombre) not like '% %')))""")
+    boolean faltanDatos(Long id);
+
     Optional<Usuario> findByTelefono(String telefono);
 
     // Con bloqueo: los cambios simultáneos sobre una cuenta se hacen en fila

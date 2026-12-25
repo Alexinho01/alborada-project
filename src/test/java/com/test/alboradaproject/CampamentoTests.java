@@ -564,7 +564,9 @@ class CampamentoTests {
 
     private long deuda(long campamento, String nombre) throws Exception {
         return numeros(leer(tesorero, "/api/campamentos/" + campamento),
-                "$.personas[?(@.nombre == '" + nombre + "')].deudaId").getFirst();
+                // Entrar como apoderado completa el apellido de sus beneficiarios
+                "$.personas[?(@.nombre == '" + nombre + "' || @.nombre == '" + nombre + " Completo')].deudaId")
+                .getFirst();
     }
 
     private long falta(long campamento, long deuda) throws Exception {
@@ -608,6 +610,7 @@ class CampamentoTests {
     }
 
     private MockHttpSession entrar(String nombre) throws Exception {
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, nombre + "@prueba.invalid");
         return (MockHttpSession) enviar(new MockHttpSession(), post("/api/sesion"),
                 "{\"usuario\": \"%s@prueba.invalid\", \"contrasena\": \"%s\"}".formatted(nombre, CLAVE))
                 .andExpect(status().isOk())

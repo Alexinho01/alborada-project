@@ -384,7 +384,7 @@ class ConsultaTests {
                 comoDirigente("ROLE_ASISTENTE_UNIDAD", "Scouts"), entrar(cuenta(APODERADO), APODERADO));
         for (MockHttpSession sesion : conDatos) {
             detalle(sesion, scout).andExpect(status().isOk())
-                    .andExpect(jsonPath("$.nombre").value("Niño"))
+                    .andExpect(jsonPath("$.nombre").value("Niño Completo"))
                     .andExpect(jsonPath("$.unidad.id").value(unidad("Scouts")))
                     .andExpect(jsonPath("$.unidad.nombre").value("Scouts"))
                     .andExpect(jsonPath("$.activo").value(true))
@@ -502,6 +502,7 @@ class ConsultaTests {
     }
 
     private MockHttpSession entrar(Usuario usuario, String con) throws Exception {
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, con);
         return (MockHttpSession) enviar(new MockHttpSession(), "/api/sesion",
                 "{\"usuario\": \"%s\", \"contrasena\": \"%s\"}".formatted(con, CLAVE))
                 .andExpect(status().isOk())

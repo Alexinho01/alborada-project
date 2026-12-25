@@ -1,5 +1,7 @@
 package com.test.alboradaproject;
 
+import com.test.alboradaproject.dto.MisDatosRequest;
+import com.test.alboradaproject.services.MisDatosService;
 import java.util.concurrent.atomic.AtomicInteger;
 import com.test.alboradaproject.dto.RespuestaCambioRequest;
 import com.test.alboradaproject.dto.CambioRequest;
@@ -130,6 +132,9 @@ class ConcurrenciaTests {
 
     @Autowired
     private CambioService cambioService;
+
+    @Autowired
+    private MisDatosService misDatosService;
 
     @Autowired
     private CambioRepository cambioRepo;
@@ -313,6 +318,38 @@ class ConcurrenciaTests {
         assertThat(aLaVez(() -> {
             beneficiarioService.corregir(ids[turno.getAndIncrement()], new CorreccionRequest("Niño Prueba",
                     "99000010-7", LocalDate.of(2015, 3, 2), null), usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+    }
+
+    @Test
+    void dosFamiliasQueGuardanElMismoRutALaVezDanUnaYUnConflicto() throws Exception {
+        Long[] hijos = {inscribirEnMayo("99000017-4"), inscribirEnMayo("99000018-2")};
+        // Ambas creen que el RUT está libre, así decide la restricción de la base
+        CyclicBarrier juntas = new CyclicBarrier(2);
+        doAnswer(llamada -> {
+            juntas.await(10, TimeUnit.SECONDS);
+            return false;
+        }).when(beneficiarioRepo).existsByRut("99000017-4");
+        Usuario otro = usuarioRepo.findByTelefono("+56900000078").orElseGet(() -> {
+            Usuario u = new Usuario();
+            u.setNombre("Prueba");
+            u.setTelefono("+56900000078");
+            return usuarioRepo.save(u);
+        });
+        apoderadoService.agregar(hijos[1], new ApoderadoRequest("Apoderado Prueba", null, "900000078"),
+                usuario.getId(), "ROLE_ADMIN");
+        apoderadoService.quitar(hijos[1], usuario.getId(), usuario.getId(), "ROLE_ADMIN");
+        Long[] apoderados = {usuario.getId(), otro.getId()};
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            int mio = turno.getAndIncrement();
+            Usuario cuenta = usuarioRepo.findById(apoderados[mio]).orElseThrow();
+            misDatosService.guardar(cuenta.getId(), new MisDatosRequest("Apoderado Prueba", "11111111-1",
+                    cuenta.getEmail(), cuenta.getTelefono(), null, List.of(new MisDatosRequest.Hijo(hijos[mio],
+                    "Niño Prueba", "99000017-4", LocalDate.of(2015, 3, 2), "chilena", "femenino", null, null))),
+                    "ROLE_APODERADO");
             return HttpStatus.OK;
         })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
     }

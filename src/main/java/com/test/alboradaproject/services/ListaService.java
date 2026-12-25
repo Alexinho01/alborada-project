@@ -188,7 +188,8 @@ public class ListaService {
                 b.credencialesPagadas() > 0, b.fichaMedica(), b.autorizaImagen(),
                 b.contactoNombre() == null ? null
                         : new ListaResponse.Contacto(b.contactoNombre(), b.contactoTelefono()),
-                atrasado, pagos);
+                atrasado, pagos,
+                !MisDatosService.completo(b.nombre(), b.rut(), b.fechaNacimiento(), b.nacionalidad(), b.genero()));
     }
 
     private void registrar(Long operadorId, String rol, String accion, String detalle) {

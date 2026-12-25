@@ -146,7 +146,7 @@ public class BeneficiarioService {
                 "beneficiario " + id + ": " + String.join(", ", cambios));
     }
 
-    private void exigirNombreCompleto(String nombre, String deQuien) {
+    static void exigirNombreCompleto(String nombre, String deQuien) {
         if (nombre == null || nombre.strip().split("(?U)\\s+").length < 2) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Escribe el nombre y el apellido " + deQuien);
         }
@@ -165,7 +165,7 @@ public class BeneficiarioService {
     }
 
     // El RUT y la fecha pueden venir vacíos solo si todavía no se han guardado. Devuelve el RUT normalizado
-    private String revisarDatos(CorreccionRequest datos, Beneficiario actual) {
+    String revisarDatos(CorreccionRequest datos, Beneficiario actual) {
         boolean sinRut = datos.rut() == null || datos.rut().isBlank();
         if (!textoValido(datos.nombre()) || (sinRut ? actual.getRut() != null : !textoValido(datos.rut()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
@@ -204,7 +204,7 @@ public class BeneficiarioService {
     }
 
     // Devuelve 12345678-5, o null si el formato o el dígito verificador (módulo 11) no calzan
-    private String normalizarRut(String rut) {
+    static String normalizarRut(String rut) {
         String limpio = rut.replaceAll("[.\\s-]", "").toUpperCase(Locale.ROOT);
         if (!limpio.matches("0*[1-9][0-9]{6,7}[0-9K]")) {
             return null;

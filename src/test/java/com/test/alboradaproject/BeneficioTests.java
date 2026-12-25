@@ -542,6 +542,7 @@ class BeneficioTests {
 
     // Con correo o teléfono; las cuentas que deja la inscripción reciben aquí la contraseña
     private MockHttpSession entrar(String con) throws Exception {
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, con);
         if (!con.contains("@")) {
             usuarioRepo.findByTelefono("+56" + con).orElseThrow().setContrasena(encoder.encode(CLAVE));
         }

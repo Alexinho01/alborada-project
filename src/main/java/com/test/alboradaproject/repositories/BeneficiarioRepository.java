@@ -48,7 +48,8 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
                 b.contactoNombre, b.contactoTelefono,
                 (select count(c) from Deuda c where c.beneficiario = b and c.mesRef = :temporada
                     and c.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.REGISTRO
-                    and c.estado = 'PAGADO'))
+                    and c.estado = 'PAGADO'),
+                b.nacionalidad, b.genero)
             from Beneficiario b join b.unidad un left join b.patrulla pa
             where b.activo = true and (:todo = true or un.id = :unidadId)
             order by un.id, b.nombre, b.id""")
@@ -101,6 +102,8 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
 
     @Query("select b.id from Beneficiario b join b.apoderados a where a.id = :apoderadoId")
     List<Long> idsDeApoderado(Long apoderadoId);
+
+    List<Beneficiario> findByApoderadosIdAndActivoTrueOrderById(Long apoderadoId);
 
     @Query("select b.nombre from Beneficiario b join b.apoderados a where a.id = :apoderadoId")
     List<String> nombresDeApoderado(Long apoderadoId);

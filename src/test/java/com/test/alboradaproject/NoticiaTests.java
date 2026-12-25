@@ -431,6 +431,8 @@ class NoticiaTests {
         long id = Inscribir.completo(beneficiarioService, beneficiarioRepo, "Niño", rut, null,
                 unidad(unidad), new ApoderadoRequest("Apoderado Prueba", null, telefono),
                 admin.getId());
+        // Como si la familia ya hubiera completado al nuevo: si no, quedaría bloqueada
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, telefono);
         entityManager.flush();
         return id;
     }
@@ -458,6 +460,7 @@ class NoticiaTests {
 
     // Con correo o teléfono; las cuentas que deja la inscripción reciben aquí la contraseña
     private MockHttpSession entrar(String con) throws Exception {
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, con);
         if (!con.contains("@")) {
             usuarioRepo.findByTelefono("+56" + con).orElseThrow().setContrasena(encoder.encode(CLAVE));
         }

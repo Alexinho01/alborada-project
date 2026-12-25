@@ -466,6 +466,7 @@ class CorreccionTests {
     }
 
     private MockHttpSession entrar(Usuario usuario, String con) throws Exception {
+        Completar.alEntrar(usuarioRepo, beneficiarioRepo, con);
         return (MockHttpSession) enviar(new MockHttpSession(), "/api/sesion",
                 "{\"usuario\": \"%s\", \"contrasena\": \"%s\"}".formatted(con, CLAVE))
                 .andExpect(status().isOk())

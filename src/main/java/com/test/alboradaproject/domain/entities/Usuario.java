@@ -25,6 +25,9 @@ public class Usuario {
 
     private String nombre;
 
+    // Solo para los papeles. No es único, así no se sabe si un RUT ajeno tiene cuenta
+    private String rut;
+
     @Column(unique = true)
     private String email;
 

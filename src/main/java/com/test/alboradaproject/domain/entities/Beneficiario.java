@@ -26,6 +26,15 @@ public class Beneficiario {
     private String rut;
 
     private LocalDate fechaNacimiento;
+
+    @Column(columnDefinition = "text")
+    private String nacionalidad;
+
+    @Column(columnDefinition = "text")
+    private String genero;
+
+    @Column(columnDefinition = "text")
+    private String nombreSocial;
     private String direccion;
 
     @ManyToOne
