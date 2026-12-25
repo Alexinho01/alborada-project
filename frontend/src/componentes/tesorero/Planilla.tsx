@@ -45,9 +45,11 @@ interface Props {
   totales: boolean
   // Fila final con todo el grupo
   general: boolean
+  // El administrador abre la ficha del beneficiario
+  fichas: boolean
 }
 
-export default function Planilla({ datos, grupos, cobros, totales, general }: Props) {
+export default function Planilla({ datos, grupos, cobros, totales, general, fichas }: Props) {
   const meses = Array.from({ length: 12 }, (_, i) => `${datos.anio}-${String(i + 1).padStart(2, '0')}`)
   const columnas = meses.length + cobros.length + 6
   const credencial = (d: DeudaPlanilla) => d.tipo === 'REGISTRO'
@@ -131,6 +133,11 @@ export default function Planilla({ datos, grupos, cobros, totales, general }: Pr
                     {p.nombre}
                   </Link>
                   {(p.tipo !== 'BENEFICIARIO' || !p.activo) && <span className="s rl">{p.tipo === 'DIRIGENTE' ? 'Dirigente' : p.tipo === 'APODERADO' ? 'Apoderado' : 'Inactivo'}</span>}
+                  {fichas && p.tipo === 'BENEFICIARIO' && p.beneficiarioId && (
+                    <Link className="lk s" to={`/beneficiarios/${p.beneficiarioId}`} aria-label={`Ficha de ${p.nombre}`}>
+                      Ficha
+                    </Link>
+                  )}
                 </th>
                 <td data-l="Cred.">
                   <Celda deuda={p.deudas.find(credencial)} persona={p} que="la credencial" />

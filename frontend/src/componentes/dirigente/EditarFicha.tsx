@@ -14,11 +14,11 @@ interface Props {
   listo: () => void
 }
 
-function ElegirPatrulla({ valor, cambiar }: { valor: string; cambiar: (v: string) => void }) {
+function ElegirPatrulla({ unidad, valor, cambiar }: { unidad: string; valor: string; cambiar: (v: string) => void }) {
   const { datos, error, reintentar } = useCarga<Patrulla[]>('/api/patrullas')
   if (error) return <Fallo mensaje={error} reintentar={reintentar} />
   if (!datos) return <Cargando />
-  const opciones = [{ value: 'sin', label: 'Sin patrulla' }, ...datos.map((p) => ({ value: String(p.id), label: p.nombre }))]
+  const opciones = [{ value: 'sin', label: 'Sin patrulla' }, ...datos.filter((p) => p.unidad === unidad).map((p) => ({ value: String(p.id), label: p.nombre }))]
   return <Selector label="Patrulla" value={valor} onChange={cambiar} options={opciones} />
 }
 
@@ -38,7 +38,7 @@ export function EditarProgresion({ persona, cerrar, listo }: Props) {
 
   return (
     <DialogoForma titulo="Patrulla, etapa y papeles" enviar={enviar} cerrar={cerrar}>
-      {conPatrullas(persona.unidad) && <ElegirPatrulla valor={patrulla} cambiar={setPatrulla} />}
+      {conPatrullas(persona.unidad) && <ElegirPatrulla unidad={persona.unidad} valor={patrulla} cambiar={setPatrulla} />}
       <Selector
         label="Etapa actual"
         value={etapa}

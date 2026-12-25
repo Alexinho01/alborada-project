@@ -1,0 +1,49 @@
+/* Cuentas y registro de cambios, como la maqueta del administrador */
+.tes {
+  & .lk0 { display: block; min-height: 44px; text-decoration: none; overflow-wrap: anywhere; }
+  & .lk0:hover b { text-decoration: underline; }
+  & .lk0 b, & .lk0 .s { display: block; }
+  & .admin { margin-bottom: 24px; }
+
+  & .reg { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 4px 14px; align-items: start; padding: 12px 0; border-top: 1px solid var(--color-border); overflow-wrap: anywhere; }
+  & .reg:first-child { border-top: 0; padding-top: 0; }
+  & .reg b, & .reg div .s { display: block; }
+  & .reg > .s { padding-top: 2px; font-variant-numeric: tabular-nums; }
+  & .reg > .et { grid-column: 2; }
+  & .dia-registro { margin-bottom: 20px; }
+  & .dia-registro h2::first-letter { text-transform: uppercase; }
+
+  & .forma-cuenta, & .plani > .pila > .caja { display: grid; gap: 16px; align-content: start; justify-items: start; }
+  & .forma-cuenta > .forma, & .forma-cuenta > fieldset, & .forma-cuenta > .cab, & .forma-cuenta > [role='alert'], & .forma-cuenta > .res, & .plani > .pila > .caja > div, & .plani > .pila > .caja > .estirado { justify-self: stretch; }
+  & fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+  & legend { padding: 0; }
+  & .op { min-height: 44px; padding: 12px 0; border-top: 1px solid var(--color-border); }
+  & .op label { cursor: pointer; }
+  & fieldset > .s + .op { border-top: 0; }
+  & .elige-unidad { width: min(100%, 300px); }
+  & .plani { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; align-items: start; }
+  & .falla { margin-bottom: 18px; }
+
+  & .sus .li > :last-child { flex: 1; text-align: start; }
+
+  & .un { min-width: max-content; white-space: nowrap; }
+  & .un img { display: inline-block; margin-inline-end: 6px; vertical-align: middle; }
+  & .rs { display: flex; flex-wrap: wrap; gap: 5px; }
+  & .tcu .off b { color: var(--color-text-secondary); }
+  & .tabs + .caja { margin-top: 16px; }
+
+  @media (max-width: 700px) {
+    & .tabla.tcu:not(.simple) tr { grid-template-columns: minmax(0, 1fr); }
+    & .tabla.tcu .a { grid-area: auto; }
+    & .tabla.tcu td[data-l] { display: grid; grid-template-columns: 86px minmax(0, 1fr); align-items: center; justify-items: start; overflow-wrap: anywhere; }
+    & .tabla.tcu td[data-l]::before { content: attr(data-l); color: var(--color-text-secondary); font-size: 0.78125rem; }
+    & .tabla.tcu td[data-l='Unidad']:not(:has(*)) { display: none; }
+  }
+  @media (min-width: 701px) {
+    & .reg { grid-template-columns: 46px minmax(0, 1fr) auto; }
+    & .reg > .et { grid-column: 3; }
+  }
+  @media (min-width: 1100px) {
+    & .plani { grid-template-columns: minmax(0, 1fr) 320px; }
+  }
+}

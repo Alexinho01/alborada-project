@@ -141,6 +141,7 @@
   & .planilla .per > *, & .planilla .tot > * { border-top: 1px solid var(--color-border); }
   & .planilla .per th a { display: flex; align-items: center; min-height: 40px; font-weight: 700; font-size: 0.875rem; text-decoration: none; }
   & .planilla .per th a:hover { text-decoration: underline; }
+  & .planilla .per th a.lk { display: inline-flex; min-height: 44px; text-decoration: underline; }
   & .rl { display: block; margin-top: -10px; padding-bottom: 4px; font-size: 0.75rem; font-weight: 500; }
   & .planilla .uni th { padding: 18px 0 8px; text-align: start; font: 700 1rem var(--font-family-heading); }
   & .planilla .tot > * { padding-block: 9px; font-weight: 700; background: var(--suave); }

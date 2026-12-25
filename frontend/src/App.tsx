@@ -33,6 +33,12 @@ const EditarBeneficio = lazy(() => import('./pantallas/tesorero/EditarBeneficio'
 const AnotarVentas = lazy(() => import('./pantallas/tesorero/AnotarVentas'))
 const CargarSaldo = lazy(() => import('./pantallas/tesorero/CargarSaldo'))
 
+const InicioAdmin = lazy(() => import('./pantallas/admin/Inicio'))
+const Cuentas = lazy(() => import('./pantallas/admin/Cuentas'))
+const CrearCuenta = lazy(() => import('./pantallas/admin/CrearCuenta'))
+const Cuenta = lazy(() => import('./pantallas/admin/Cuenta'))
+const Registro = lazy(() => import('./pantallas/admin/Registro'))
+
 const Calendario = lazy(() => import('./pantallas/Calendario'))
 const InicioDirigente = lazy(() => import('./pantallas/dirigente/Inicio'))
 const Lista = lazy(() => import('./pantallas/dirigente/Beneficiarios'))
@@ -119,6 +125,9 @@ export default function App() {
   const tesorero = conPlata(sesion?.rol)
   const soloTesorero = (pantalla: React.ReactNode) => (tesorero ? pantalla : <Navigate to="/" replace />)
 
+  const admin = sesion?.rol === 'ROLE_ADMIN'
+  const soloAdmin = (pantalla: React.ReactNode) => (admin ? pantalla : <Navigate to="/" replace />)
+
   const comite = sesion?.rol === 'ROLE_COMITE'
   const dirigente = esDirigente(sesion?.rol)
   const soloDirigente = (pantalla: React.ReactNode) => (dirigente ? pantalla : <Navigate to="/" replace />)
@@ -129,6 +138,7 @@ export default function App() {
     if (!sesion) return null
     if (apoderado) return pc ? <InicioAncho /> : <InicioApoderado />
     if (comite) return <Calendario sesion={sesion} titulo="Planificación" />
+    if (admin) return <InicioAdmin nombre={sesion.nombre} />
     return tesorero ? <Resumen nombre={sesion.nombre} /> : <InicioDirigente sesion={sesion} />
   }
 
@@ -143,8 +153,8 @@ export default function App() {
         <Route path="/" element={portada()} />
         <Route path="/pagos" element={tesorero ? <PagosHechos /> : soloApoderado(pc ? <PagosAncho /> : <Pagos />)} />
         <Route path="/pagos/registrar" element={soloTesorero(<RegistrarPago />)} />
-        <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios />)} />
-        <Route path="/beneficiarios/:id" element={soloDirigente(sesion && <Ficha sesion={sesion} />)} />
+        <Route path="/beneficiarios" element={sesion && dirigente ? <Lista sesion={sesion} /> : soloTesorero(<Beneficiarios fichas={admin} />)} />
+        <Route path="/beneficiarios/:id" element={sesion && (dirigente || admin) ? <Ficha sesion={sesion} /> : <Navigate to="/" replace />} />
         <Route path="/beneficiarios/inscribir" element={soloDirigente(sesion && <Inscribir sesion={sesion} />)} />
         <Route path="/beneficiarios/:id/apoderado" element={soloDirigente(sesion && deUnidad(sesion.rol) ? <SegundoApoderado /> : <Navigate to="/beneficiarios" replace />)} />
         <Route path="/atrasados" element={sesion && veAtrasados(sesion.rol) ? <Atrasados sesion={sesion} /> : <Navigate to="/" replace />} />
@@ -164,6 +174,10 @@ export default function App() {
         <Route path="/beneficios/:id/corregir" element={soloTesorero(<EditarBeneficio />)} />
         <Route path="/beneficios/saldos/cargar" element={soloTesorero(<CargarSaldo />)} />
         <Route path="/valores" element={soloTesorero(<Valores />)} />
+        <Route path="/cuentas" element={soloAdmin(<Cuentas />)} />
+        <Route path="/cuentas/nueva" element={soloAdmin(<CrearCuenta />)} />
+        <Route path="/cuentas/:id" element={soloAdmin(<Cuenta />)} />
+        <Route path="/registro" element={soloAdmin(<Registro />)} />
         <Route path="/perfil" element={soloApoderado(pc ? <PerfilAncho /> : <Perfil />)} />
         <Route path="/noticias" element={menosComite(<>{sesion && <Noticias sesion={sesion} />}</>)} />
         <Route path="/noticias/nueva" element={editor} />

@@ -18,7 +18,7 @@ import { useCarga } from '../../useCarga'
 const delGrupo = (personas: Persona[], nombre: string) =>
   personas.filter((p) => (p.unidad ?? SIN_UNIDAD) === nombre).sort((a, b) => Number(a.tipo !== 'BENEFICIARIO') - Number(b.tipo !== 'BENEFICIARIO'))
 
-function Contenido({ datos, listo }: { datos: Datos; listo: (aviso: string) => void }) {
+function Contenido({ datos, fichas, listo }: { datos: Datos; fichas: boolean; listo: (aviso: string) => void }) {
   const [parametros, setParametros] = useSearchParams()
   const [buscado, setBuscado] = useState('')
   const unidades = datos.reparto.map((r) => r.unidad)
@@ -101,7 +101,7 @@ function Contenido({ datos, listo }: { datos: Datos; listo: (aviso: string) => v
           {busca ? `${visibles.length} personas encontradas` : ''}
         </p>
         {grupos.length ? (
-          <Planilla datos={datos} grupos={grupos} cobros={cobros} totales={todo} general={todo && !unidad} />
+          <Planilla datos={datos} grupos={grupos} cobros={cobros} totales={todo} general={todo && !unidad} fichas={fichas} />
         ) : (
           <p>{busca ? 'No encontramos a nadie con ese nombre.' : atrasados ? 'Nadie tiene pagos atrasados aquí.' : 'Todavía no hay personas aquí.'}</p>
         )}
@@ -126,7 +126,7 @@ function Contenido({ datos, listo }: { datos: Datos; listo: (aviso: string) => v
   )
 }
 
-export default function Beneficiarios() {
+export default function Beneficiarios({ fichas }: { fichas: boolean }) {
   const [parametros, setParametros] = useSearchParams()
   const anio = parametros.get('anio')
   const [aviso, setAviso] = useAviso()
@@ -164,6 +164,7 @@ export default function Beneficiarios() {
       ) : (
         <Contenido
           datos={datos}
+          fichas={fichas}
           listo={(texto) => {
             setAviso(texto)
             reintentar()

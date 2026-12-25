@@ -12,7 +12,7 @@ import { esDirigente, veAtrasados } from '../dirigentes'
 import { useComputador } from '../useComputador'
 import { useCuenta } from '../useCuenta'
 import { Cargando } from './Estados'
-import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta } from './Iconos'
+import { Ajustes, Asistencia, Boleta, Calendario, Casa, Credencial, Diario, Entrada, Grupo, Rayas, Reloj, Tarjeta, Lineas, Persona } from './Iconos'
 import { EnLateral } from './Pagina'
 import '../tesorero.css'
 
@@ -38,7 +38,7 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
     if (veAtrasados(rol)) paginas.push({ ruta: '/atrasados', nombre: 'Atrasados', icono: Reloj })
     return { paginas, abajo: ['/', '/beneficiarios', '/asistencia', '/planificacion'] }
   }
-  const paginas = [
+  const paginas: Enlace[] = [
     inicio,
     avisos,
     beneficiarios,
@@ -48,6 +48,10 @@ function menuDe(rol: string): { paginas: Enlace[]; abajo: string[] } {
     { ruta: '/valores', nombre: 'Valores', icono: Ajustes },
     { ruta: '/calendario', nombre: 'Calendario', icono: Calendario },
   ]
+  if (rol === 'ROLE_ADMIN') {
+    paginas.push({ ruta: '/cuentas', nombre: 'Cuentas', icono: Persona }, { ruta: '/registro', nombre: 'Registro de cambios', corto: 'Registro', icono: Lineas })
+    return { paginas, abajo: ['/', '/beneficiarios', '/cuentas', '/registro'] }
+  }
   return { paginas, abajo: ['/', '/beneficiarios', '/pagos', '/cobros'] }
 }
 

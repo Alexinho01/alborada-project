@@ -317,14 +317,22 @@ function Resumen({ datos }: { datos: Planilla }) {
   )
 }
 
-export default function Inicio({ nombre }: { nombre: string }) {
+interface Props {
+  nombre: string
+  // El administrador pone lo suyo arriba del resumen
+  accion?: React.ReactNode
+  antes?: React.ReactNode
+}
+
+export default function Inicio({ nombre, accion, antes }: Props) {
   const { datos, error, reintentar } = useCarga<Planilla>('/api/planilla')
   const texto = largo.format(new Date(hoyEnChile())).replace(',', '')
   return (
     <>
       <Tope titulo={`Hola, ${nombre.split(' ')[0]}`} pestana="Inicio" detalle={texto[0].toUpperCase() + texto.slice(1)}>
-        <Button variant="primary" label="Registrar pago" href="/pagos/registrar" />
+        {accion ?? <Button variant="primary" label="Registrar pago" href="/pagos/registrar" />}
       </Tope>
+      {antes}
       {error ? <Fallo mensaje={error} reintentar={reintentar} /> : !datos ? <Cargando /> : <Resumen datos={datos} />}
       <p className="s nota">(*) Un tercio para cada parte, como en 2025. El Consejo define los porcentajes. Los montos son lo recibido, sin descontar gastos.</p>
     </>

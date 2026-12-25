@@ -37,7 +37,9 @@ interface Props {
 function Contenido({ persona: p, sesion, recargar }: Props) {
   const [editando, setEditando] = useState<'progresion' | 'contacto'>()
   const [aviso, setAviso] = useState('')
-  const edita = deUnidad(sesion.rol)
+  const deSuUnidad = deUnidad(sesion.rol)
+  // El administrador corrige patrulla, etapa y contacto; los apoderados siguen siendo de la unidad
+  const edita = deSuUnidad || sesion.rol === 'ROLE_ADMIN'
   const cerrar = () => setEditando(undefined)
   const listo = () => {
     setAviso('Cambios guardados.')
@@ -55,7 +57,7 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
         {p.etapaCorresponde && p.etapa !== p.etapaCorresponde && <span className="rojo" style={{ display: 'block' }}>Le corresponde {p.etapaCorresponde}</span>}
       </>,
     ],
-    ['Asistencia', <AsistenciaDe key="a" persona={p} propia={edita} />],
+    ['Asistencia', <AsistenciaDe key="a" persona={p} propia={deSuUnidad} />],
     ['Credencial', <span className={p.credencialPagada ? 'et ok' : 'et'}>{p.credencialPagada ? 'Pagada' : 'Falta'}</span>],
     ['Ficha médica', p.fichaMedica ? 'Entregada' : 'Falta'],
     ['Autorización de imagen', p.autorizaImagen ? 'Entregada' : 'Falta'],
@@ -92,7 +94,7 @@ function Contenido({ persona: p, sesion, recargar }: Props) {
               <p>Todavía no tiene contacto de emergencia.</p>
             )}
           </section>
-          <Apoderados id={p.id} nombre={p.nombre} edita={edita} />
+          <Apoderados id={p.id} nombre={p.nombre} edita={deSuUnidad} />
         </div>
         {sesion.rol !== 'ROLE_ASISTENTE_UNIDAD' && <CobrosFicha id={p.id} />}
       </div>

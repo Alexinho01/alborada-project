@@ -54,6 +54,7 @@ export const Ajustes = trazo(
     <circle cx="8" cy="17" r="2.200" />
   </>,
 )
+export const Lineas = trazo(<path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" />)
 export const Rayas = trazo(<path d="M5 7h14M5 12h14M5 17h14" />)
 export const Reloj = trazo(<path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />)
 export const Equis = trazo(<path d="M6.5 6.5l11 11M17.5 6.5l-11 11" />)
