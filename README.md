@@ -41,6 +41,11 @@ Vite envía `/api` a `http://localhost:8080`. Para usar otro backend, define `AP
 | `ADMIN_CORREO` | Correo del primer administrador. |
 | `APP_URL` | Dirección del frontend, con la que se arman los enlaces. Si falta, `http://localhost:5173`. |
 | `COOKIE_SEGURA` | La cookie de sesión viaja solo por HTTPS. En local por HTTP hay que poner `false`. |
+| `CORREO_SERVIDOR` | Servidor SMTP. Si falta, no se envían correos y el enlace se copia o se manda por WhatsApp. |
+| `CORREO_PUERTO` | Puerto SMTP. Si falta, `587`. La conexión exige STARTTLS. |
+| `CORREO_USUARIO` | Usuario del servidor SMTP. |
+| `CORREO_CLAVE` | Clave del servidor SMTP. |
+| `CORREO_REMITENTE` | Quién envía. Si falta, `noresponder@ggsalborada.cl`. |
 
 ## Entrar la primera vez
 

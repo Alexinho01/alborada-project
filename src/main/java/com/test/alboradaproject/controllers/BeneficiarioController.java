@@ -14,6 +14,7 @@ import com.test.alboradaproject.services.ApoderadoService;
 import com.test.alboradaproject.services.AsistenciaService;
 import com.test.alboradaproject.services.BeneficiarioService;
 import com.test.alboradaproject.services.ConsultaService;
+import com.test.alboradaproject.services.CorreoService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -40,6 +41,9 @@ public class BeneficiarioController {
 
     @Autowired
     private AsistenciaService asistenciaService;
+
+    @Autowired
+    private CorreoService correoService;
 
     @GetMapping
     public List<BeneficiarioResumenResponse> listar(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
@@ -77,14 +81,21 @@ public class BeneficiarioController {
     @ResponseStatus(HttpStatus.CREATED)
     public BeneficiarioResponse inscribir(@Valid @RequestBody InscripcionRequest datos,
                                           @AuthenticationPrincipal Sesion sesion, Authentication auth) {
-        return beneficiarioService.inscribirNuevo(datos, sesion.id(), Sesion.rol(auth));
+        BeneficiarioResponse inscrito = beneficiarioService.inscribirNuevo(datos, sesion.id(), Sesion.rol(auth));
+        return new BeneficiarioResponse(inscrito.id(), inscrito.nombre(), inscrito.unidad(),
+                avisarPorCorreo(inscrito.apoderado()));
     }
 
     @PostMapping("/{id}/apoderados")
     @ResponseStatus(HttpStatus.CREATED)
     public ApoderadoResponse agregarApoderado(@PathVariable Long id, @Valid @RequestBody ApoderadoRequest datos,
                                               @AuthenticationPrincipal Sesion sesion, Authentication auth) {
-        return apoderadoService.agregar(id, datos, sesion.id(), Sesion.rol(auth));
+        return avisarPorCorreo(apoderadoService.agregar(id, datos, sesion.id(), Sesion.rol(auth)));
+    }
+
+    // Aquí y no en el servicio: a esta altura la transacción ya terminó
+    private ApoderadoResponse avisarPorCorreo(ApoderadoResponse apoderado) {
+        return apoderado.conCorreo(correoService.enviarEnlace(apoderado.id(), apoderado.enlace()));
     }
 
     @DeleteMapping("/{id}/apoderados/{apoderadoId}")
