@@ -43,6 +43,7 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
               and d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL""")
     String ultimaCuota(Long beneficiarioId);
 
+    List<Deuda> findByBeneficiarioId(Long beneficiarioId);
     List<Deuda> findByBeneficiarioIdAndEstado(Long beneficiarioId, String estado);
     List<Deuda> findByUsuarioIdAndEstado(Long usuarioId, String estado);
     List<Deuda> findByBeneficiarioIdAndIdIn(Long beneficiarioId, Collection<Long> ids);
@@ -192,14 +193,23 @@ public interface DeudaRepository extends JpaRepository<Deuda, Long> {
             where d.cobro.id in :cobroIds and d.beneficiario is not null""")
     List<DeudaBeneficioFila> deBeneficios(Collection<Long> cobroIds);
 
-    // Las cuotas pagadas de todos los años, según la unidad en que está hoy cada beneficiario
+    // Las cuotas pagadas cuentan para la unidad en que estaba la persona el día del pago:
+    // la del primer cambio de unidad desde ese día, o la de hoy si no hubo
     @Query("""
-            select new com.test.alboradaproject.dto.UnidadTotal(b.unidad.id, sum(d.monto))
-            from Deuda d join d.beneficiario b
-            where d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL
-              and d.estado = 'PAGADO'
-            group by b.unidad.id""")
-    List<UnidadTotal> cuotasPagadasPorUnidad();
+            select new com.test.alboradaproject.dto.UnidadTotal(t.unidadId, sum(t.monto))
+            from (select coalesce(
+                      (select c.unidad.id from Cambio c
+                       where c.beneficiario = b and c.desde >= cast(p.fecha as LocalDate)
+                         and c.tipo = com.test.alboradaproject.domain.entities.Cambio.Tipo.UNIDAD
+                         and c.estado = com.test.alboradaproject.domain.entities.Cambio.Estado.ACEPTADO
+                       order by c.desde, c.id limit 1),
+                      b.unidad.id) as unidadId, d.monto as monto
+                  from Deuda d join d.beneficiario b left join d.pago p
+                  where d.tipo = com.test.alboradaproject.domain.entities.Deuda.TipoDeuda.CUOTA_MENSUAL
+                    and d.estado = 'PAGADO'
+                    and coalesce(d.mesRef, '') >= :primerMes and coalesce(d.mesRef, '') <= :ultimoMes) t
+            group by t.unidadId""")
+    List<UnidadTotal> cuotasPagadasPorUnidad(String primerMes, String ultimoMes);
 
     // Lo obligatorio de los beneficios no se reparte: es del grupo
     @Query("""

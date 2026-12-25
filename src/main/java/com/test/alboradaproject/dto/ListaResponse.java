@@ -6,7 +6,11 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-public record ListaResponse(List<Cobro> cobros, List<Persona> beneficiarios) {
+public record ListaResponse(List<Cobro> cobros, List<Persona> beneficiarios, List<Inactivo> inactivos) {
+
+    public record Inactivo(Long id, String nombre, String unidad, CambiosResponse.Situacion situacion,
+                           LocalDate desde) {
+    }
 
     public record Cobro(Long id, String motivo, BigDecimal monto) {
     }

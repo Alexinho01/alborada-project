@@ -2,6 +2,7 @@ package com.test.alboradaproject.controllers;
 
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.ApoderadoResponse;
+import com.test.alboradaproject.dto.AsistenciaResponse;
 import com.test.alboradaproject.dto.BeneficiarioDetalleResponse;
 import com.test.alboradaproject.dto.BeneficiarioResponse;
 import com.test.alboradaproject.dto.BeneficiarioResumenResponse;
@@ -10,15 +11,18 @@ import com.test.alboradaproject.dto.DeudaDetalleResponse;
 import com.test.alboradaproject.dto.InscripcionRequest;
 import com.test.alboradaproject.dto.Sesion;
 import com.test.alboradaproject.services.ApoderadoService;
+import com.test.alboradaproject.services.AsistenciaService;
 import com.test.alboradaproject.services.BeneficiarioService;
 import com.test.alboradaproject.services.ConsultaService;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -33,6 +37,9 @@ public class BeneficiarioController {
 
     @Autowired
     private ConsultaService consultaService;
+
+    @Autowired
+    private AsistenciaService asistenciaService;
 
     @GetMapping
     public List<BeneficiarioResumenResponse> listar(@AuthenticationPrincipal Sesion sesion, Authentication auth) {
@@ -56,6 +63,14 @@ public class BeneficiarioController {
     public List<DeudaDetalleResponse> deudas(@PathVariable Long id,
                                              @AuthenticationPrincipal Sesion sesion, Authentication auth) {
         return consultaService.deudas(id, sesion.id(), Sesion.rol(auth));
+    }
+
+    @GetMapping("/{id}/asistencia")
+    public AsistenciaResponse asistencia(@PathVariable Long id,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        return asistenciaService.dePersona(id, desde, hasta, sesion.id(), Sesion.rol(auth));
     }
 
     @PostMapping("/inscribir")

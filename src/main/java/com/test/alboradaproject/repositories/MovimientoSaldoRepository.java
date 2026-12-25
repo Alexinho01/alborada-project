@@ -42,6 +42,9 @@ public interface MovimientoSaldoRepository extends JpaRepository<MovimientoSaldo
             order by m.id""")
     List<MovimientoFila> deCobros(Collection<Long> cobroIds);
 
+    @Query("select coalesce(sum(m.monto), 0) from MovimientoSaldo m where m.motivo = :motivo")
+    BigDecimal totalDe(String motivo);
+
     boolean existsByCobroId(Long cobroId);
 
     @Query("select distinct m.beneficiario.id from MovimientoSaldo m where m.pago.id = :pagoId")

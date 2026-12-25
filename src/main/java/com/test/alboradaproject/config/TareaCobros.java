@@ -1,5 +1,6 @@
 package com.test.alboradaproject.config;
 
+import com.test.alboradaproject.services.CambioService;
 import com.test.alboradaproject.services.CobroService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.ApplicationArguments;
@@ -16,13 +17,18 @@ public class TareaCobros implements ApplicationRunner {
     @Autowired
     private CobroService cobroService;
 
+    @Autowired
+    private CambioService cambioService;
+
     @Override
     public void run(ApplicationArguments args) {
-        cobroService.crearPendientes();
+        cadaDia();
     }
 
     @Scheduled(cron = "0 10 0 * * *", zone = "America/Santiago")
     public void cadaDia() {
+        // Antes de crear cuotas: quien parte un receso hoy no recibe la de este mes
+        cambioService.aplicarFechados();
         cobroService.crearPendientes();
     }
 }

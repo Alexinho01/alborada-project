@@ -23,6 +23,9 @@ import java.util.List;
 @Service
 public class SaldoService {
 
+    // Lo que pasa al grupo al retirarse; DineroService lo suma por este texto
+    public static final String RETIRO = "Retiro: queda para el grupo";
+
     @Autowired
     private Clock reloj;
 
@@ -74,6 +77,9 @@ public class SaldoService {
     public void cargar(SaldoRequest datos, Long operadorId, String rol) {
         BigDecimal monto = datos.monto();
         ValorService.validarMonto(monto.abs());
+        if (datos.motivo().strip().equals(RETIRO)) {
+            throw error(HttpStatus.BAD_REQUEST, "Ese motivo lo usa el sistema al retirar a alguien");
+        }
         beneficiarioRepo.findConBloqueoById(datos.beneficiarioId())
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El beneficiario no existe"));
         if (movimientoRepo.saldo(datos.beneficiarioId()).add(monto).signum() < 0) {

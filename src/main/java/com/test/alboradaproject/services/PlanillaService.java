@@ -100,7 +100,7 @@ public class PlanillaService {
                 .thenComparing(Persona::beneficiarioId, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(Persona::usuarioId, Comparator.nullsLast(Comparator.naturalOrder())));
 
-        return new PlanillaResponse(anio, anios, temporada, cobros, personas, reparto(beneficiarios, deBeneficiarios),
+        return new PlanillaResponse(anio, anios, temporada, cobros, personas, reparto(anio),
                 dineroService.calcular());
     }
 
@@ -131,17 +131,12 @@ public class PlanillaService {
         }).toList();
     }
 
-    // Las cuotas pagadas del año, según la unidad en que está hoy cada beneficiario
-    private List<Reparto> reparto(List<BeneficiarioFila> beneficiarios, Map<Long, List<PlanillaFila>> deudas) {
-        Map<String, BigDecimal> totales = new HashMap<>();
-        for (BeneficiarioFila b : beneficiarios) {
-            deudas.getOrDefault(b.id(), List.of()).stream()
-                    .filter(f -> f.tipo() == TipoDeuda.CUOTA_MENSUAL && f.estado().equals("PAGADO"))
-                    .forEach(f -> totales.merge(b.unidad(), f.monto(), BigDecimal::add));
-        }
+    // Las cuotas pagadas del año, con la misma regla de unidad que DineroService
+    private List<Reparto> reparto(int anio) {
+        Map<Long, BigDecimal> totales = deudaRepo.cuotasPagadasPorUnidad(anio + "-01", anio + "-12").stream()
+                .collect(Collectors.toMap(UnidadTotal::unidadId, UnidadTotal::total));
         return unidadRepo.findAll(Sort.by("id")).stream()
-                .map(Unidad::getNombre)
-                .map(unidad -> repartir(unidad, totales.getOrDefault(unidad, BigDecimal.ZERO)))
+                .map(u -> repartir(u.getNombre(), totales.getOrDefault(u.getId(), BigDecimal.ZERO)))
                 .toList();
     }
 

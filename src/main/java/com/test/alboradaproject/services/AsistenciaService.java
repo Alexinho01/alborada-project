@@ -2,6 +2,7 @@ package com.test.alboradaproject.services;
 
 import com.test.alboradaproject.domain.entities.Asistencia;
 import com.test.alboradaproject.domain.entities.Asistencia.Marca;
+import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.domain.entities.Reunion;
 import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.dto.*;
@@ -46,6 +47,9 @@ public class AsistenciaService {
     @Autowired
     private RegistroService registroService;
 
+    @Autowired
+    private ConsultaService consultaService;
+
     // Sin fechas, los últimos 12 meses
     @Transactional(readOnly = true)
     public AsistenciaResponse ver(Long pedida, LocalDate desde, LocalDate hasta, Long operadorId, String rol) {
@@ -53,11 +57,8 @@ public class AsistenciaService {
         if (unidadId == null) {
             throw error(HttpStatus.BAD_REQUEST, "Indica la unidad");
         }
-        LocalDate fin = hasta != null ? hasta : LocalDate.now(reloj);
-        LocalDate inicio = desde != null ? desde : fin.minusMonths(12);
-        if (fin.isBefore(inicio) || fin.isAfter(inicio.plusMonths(12))) {
-            throw error(HttpStatus.BAD_REQUEST, "El período es de hasta 12 meses");
-        }
+        LocalDate fin = fin(hasta);
+        LocalDate inicio = inicio(desde, fin);
 
         Map<Long, List<MarcaFila>> marcas = asistenciaRepo.marcas(unidadId, inicio, fin).stream()
                 .collect(Collectors.groupingBy(MarcaFila::beneficiarioId));
@@ -68,6 +69,31 @@ public class AsistenciaService {
                 beneficiarioRepo.activosDe(unidadId).stream()
                         .map(b -> persona(b, marcas.getOrDefault(b.id(), List.of())))
                         .toList());
+    }
+
+    // Sus marcas en todas las unidades donde estuvo; lo ve quien ve su ficha
+    @Transactional(readOnly = true)
+    public AsistenciaResponse dePersona(Long id, LocalDate desde, LocalDate hasta, Long operadorId, String rol) {
+        consultaService.exigirVisible(id, operadorId, rol);
+        Beneficiario b = beneficiarioRepo.findById(id).orElseThrow();
+        LocalDate fin = fin(hasta);
+        LocalDate inicio = inicio(desde, fin);
+        List<MarcaFila> marcas = asistenciaRepo.deBeneficiario(id, inicio, fin);
+        return new AsistenciaResponse(b.getUnidad().getId(),
+                marcas.stream().map(m -> new AsistenciaResponse.Dia(m.fecha(), true)).distinct().toList(),
+                List.of(persona(new OpcionResponse(id, b.getNombre()), marcas)));
+    }
+
+    private LocalDate fin(LocalDate hasta) {
+        return hasta != null ? hasta : LocalDate.now(reloj);
+    }
+
+    private LocalDate inicio(LocalDate desde, LocalDate fin) {
+        LocalDate inicio = desde != null ? desde : fin.minusMonths(12);
+        if (fin.isBefore(inicio) || fin.isAfter(inicio.plusMonths(12))) {
+            throw error(HttpStatus.BAD_REQUEST, "El período es de hasta 12 meses");
+        }
+        return inicio;
     }
 
     // Guarda la lista completa de un día; repetirlo la corrige

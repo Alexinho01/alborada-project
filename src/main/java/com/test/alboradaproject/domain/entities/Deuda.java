@@ -34,7 +34,7 @@ public class Deuda {
     private java.math.BigDecimal monto;
 
     @Column(nullable = false, length = 20)
-    private String estado; // "PENDIENTE", "PAGADO", "ANULADA"
+    private String estado; // "PENDIENTE", "PAGADO", "ANULADA", "PERDONADA"
 
     @Column(name = "mes_ref", length = 7) // Formato "2026-01"
     private String mesRef;

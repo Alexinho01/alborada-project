@@ -49,15 +49,24 @@ public class ConsultaService {
     @Autowired
     private UnidadRepository unidadRepo;
 
+    @Autowired
+    private CambioService cambioService;
+
     public List<BeneficiarioResumenResponse> beneficiarios(Long operadorId, String rol) {
         Alcance alcance = alcance(operadorId, rol);
         boolean sinMontos = rol.equals("ROLE_ASISTENTE_UNIDAD");
-        return beneficiarioRepo.visibles(alcance.todo(), alcance.unidadId(), alcance.apoderadoId(),
-                        temporada(), LocalDate.now(reloj))
-                .stream()
-                .map(b -> new BeneficiarioResumenResponse(b.id(), b.nombre(), b.unidad(), b.activo(),
-                        b.credencialesPagadas() > 0,
-                        sinMontos ? null : Objects.requireNonNullElse(b.deudaPendiente(), BigDecimal.ZERO)))
+        var filas = beneficiarioRepo.visibles(alcance.todo(), alcance.unidadId(), alcance.apoderadoId(),
+                temporada(), LocalDate.now(reloj));
+        Map<Long, CambiosResponse.Estancia> inactivos = cambioService
+                .estancias(filas.stream().filter(b -> !b.activo()).map(b -> b.id()).toList());
+        return filas.stream()
+                .map(b -> {
+                    CambiosResponse.Estancia estancia = inactivos.getOrDefault(b.id(), CambioService.PARTICIPA);
+                    return new BeneficiarioResumenResponse(b.id(), b.nombre(), b.unidad(), b.activo(),
+                            b.credencialesPagadas() > 0,
+                            sinMontos ? null : Objects.requireNonNullElse(b.deudaPendiente(), BigDecimal.ZERO),
+                            estancia.situacion(), estancia.desde());
+                })
                 .toList();
     }
 
@@ -131,7 +140,7 @@ public class ConsultaService {
                 filas.stream().map(d -> DeudaDetalleResponse.de(d, hoy)).toList());
     }
 
-    private void exigirVisible(Long beneficiarioId, Long operadorId, String rol) {
+    void exigirVisible(Long beneficiarioId, Long operadorId, String rol) {
         Alcance alcance = alcance(operadorId, rol);
         if (!beneficiarioRepo.esVisible(beneficiarioId, alcance.todo(), alcance.unidadId(), alcance.apoderadoId())) {
             // Solo quien ve todo puede saber que no existe

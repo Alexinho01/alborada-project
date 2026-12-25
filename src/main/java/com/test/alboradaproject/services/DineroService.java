@@ -8,6 +8,7 @@ import com.test.alboradaproject.dto.PlanillaResponse.Reparto;
 import com.test.alboradaproject.dto.TotalCobro;
 import com.test.alboradaproject.dto.UnidadTotal;
 import com.test.alboradaproject.repositories.AbonoRepository;
+import com.test.alboradaproject.repositories.MovimientoSaldoRepository;
 import com.test.alboradaproject.repositories.DeudaRepository;
 import com.test.alboradaproject.repositories.GastoRepository;
 import com.test.alboradaproject.repositories.SolicitudRepository;
@@ -47,6 +48,9 @@ public class DineroService {
     @Autowired
     private AbonoRepository abonoRepo;
 
+    @Autowired
+    private MovimientoSaldoRepository movimientoRepo;
+
     // La caja de un campamento es lo que juntó menos lo que gastó, y no entra al reparto
     public Map<Long, Long> juntadoPorCobro() {
         return porCobro(abonoRepo.porCobro());
@@ -69,9 +73,11 @@ public class DineroService {
     }
 
     public DineroResponse calcular() {
-        Map<Long, BigDecimal> cuotas = deudaRepo.cuotasPagadasPorUnidad().stream()
+        Map<Long, BigDecimal> cuotas = deudaRepo.cuotasPagadasPorUnidad("", "9999-99").stream()
                 .collect(Collectors.toMap(UnidadTotal::unidadId, UnidadTotal::total));
-        long grupo = deudaRepo.obligatorioPagado().longValue();
+        // El saldo de quien se retiró salió de su cuenta y entra al grupo
+        long grupo = deudaRepo.obligatorioPagado().longValue()
+                - movimientoRepo.totalDe(SaldoService.RETIRO).longValue();
         long formacion = 0;
         long aportes = 0;
         List<DineroResponse.Unidad> unidades = new ArrayList<>();

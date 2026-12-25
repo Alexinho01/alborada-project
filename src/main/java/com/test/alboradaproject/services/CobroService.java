@@ -106,6 +106,27 @@ public class CobroService {
         }
     }
 
+    // Al volver se cobra desde ese mes. Los meses del receso quedan como estaban: no se crean
+    // ni se reviven, y como la última cuota queda en este mes o después, tampoco se rellenan más tarde
+    @Transactional
+    public void cobrarVuelta(Long beneficiarioId, YearMonth primerMes) {
+        for (Deuda deuda : deudaRepo.findByBeneficiarioIdAndEstado(beneficiarioId, "PERDONADA")) {
+            if (deuda.getMesRef().compareTo(primerMes.toString()) >= 0) {
+                deuda.setEstado("PENDIENTE");
+                deuda.setMonto(valorService.vigente(TipoDeuda.CUOTA_MENSUAL, YearMonth.parse(deuda.getMesRef())));
+            }
+        }
+        YearMonth actual = YearMonth.now(reloj);
+        YearMonth hasta = primerMes.isAfter(actual) ? primerMes : actual;
+        for (YearMonth mes = primerMes; !mes.isAfter(hasta); mes = mes.plusMonths(1)) {
+            crearCuota(beneficiarioId, mes);
+        }
+        YearMonth temporada = temporada(LocalDate.now(reloj));
+        if (temporada != null) {
+            crearCredencial(beneficiarioId, temporada);
+        }
+    }
+
     // Para adelantar: crea las cuotas que falten hasta ese mes y devuelve el primero que faltaba
     @Transactional
     public YearMonth crearCuotasHasta(Long beneficiarioId, YearMonth hasta) {

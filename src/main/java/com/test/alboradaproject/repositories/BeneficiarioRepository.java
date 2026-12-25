@@ -2,6 +2,7 @@ package com.test.alboradaproject.repositories;
 
 import com.test.alboradaproject.domain.entities.Beneficiario;
 import com.test.alboradaproject.dto.BeneficiarioFila;
+import com.test.alboradaproject.dto.InactivoFila;
 import com.test.alboradaproject.dto.ListaFila;
 import com.test.alboradaproject.dto.OpcionResponse;
 import jakarta.persistence.LockModeType;
@@ -58,6 +59,13 @@ public interface BeneficiarioRepository extends JpaRepository<Beneficiario, Long
             from Beneficiario b where b.activo = true and b.unidad.id = :unidadId
             order by b.nombre, b.id""")
     List<OpcionResponse> activosDe(Long unidadId);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.InactivoFila(b.id, b.nombre, un.nombre)
+            from Beneficiario b join b.unidad un
+            where b.activo = false and (:todo = true or un.id = :unidadId)
+            order by un.id, b.nombre, b.id""")
+    List<InactivoFila> inactivos(boolean todo, Long unidadId);
 
     @Query("select b.unidad.id from Beneficiario b where b.id = :id")
     Optional<Long> unidadDe(Long id);

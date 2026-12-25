@@ -1,5 +1,10 @@
 package com.test.alboradaproject;
 
+import java.util.concurrent.atomic.AtomicInteger;
+import com.test.alboradaproject.dto.RespuestaCambioRequest;
+import com.test.alboradaproject.dto.CambioRequest;
+import com.test.alboradaproject.domain.entities.Cambio;
+import com.test.alboradaproject.services.CambioService;
 import com.test.alboradaproject.domain.entities.Costo;
 import com.test.alboradaproject.dto.AbonoRequest;
 import com.test.alboradaproject.dto.CorreccionRequest;
@@ -122,6 +127,12 @@ class ConcurrenciaTests {
 
     @Autowired
     private PagoService pagoService;
+
+    @Autowired
+    private CambioService cambioService;
+
+    @Autowired
+    private CambioRepository cambioRepo;
 
     @Autowired
     private PagoRepository pagoRepo;
@@ -248,6 +259,7 @@ class ConcurrenciaTests {
                     .filter(v -> v.getDesde().isAfter(LocalDate.of(2026, 1, 1))).toList());
             pagoRepo.deleteAll(pagoRepo.findAll().stream()
                     .filter(p -> p.getRegistradoPor().getId().equals(usuario.getId())).toList());
+            cambioRepo.deleteAll();
             beneficiarioRepo.deleteAll(hijos);
             patrullaRepo.deleteAll();
             registroRepo.deleteAll(registroRepo.findAll().stream()
@@ -935,6 +947,43 @@ class ConcurrenciaTests {
                 return llamada.callRealMethod();
             }).when(registroService).registrar(any(), any(), endsWith(accion), any());
         }
+    }
+
+    @Test
+    void dosRespuestasALaVezAlMismoCambioAplicanUnaSola() throws Exception {
+        Long id = pedirCambioDeUnidad("99000077-8");
+        demorar("_CAMBIO");
+
+        assertThat(aLaVez(() -> {
+            cambioService.responder(id, new RespuestaCambioRequest(true, null), usuario.getId(), "ROLE_ADMIN");
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(cambioRepo.findById(id).orElseThrow().getEstado()).isEqualTo(Cambio.Estado.ACEPTADO);
+    }
+
+    @Test
+    void responderYCancelarALaVezAplicaUnoSolo() throws Exception {
+        Long id = pedirCambioDeUnidad("99000078-6");
+        demorar("_CAMBIO");
+        AtomicInteger turno = new AtomicInteger();
+
+        assertThat(aLaVez(() -> {
+            if (turno.getAndIncrement() == 0) {
+                cambioService.responder(id, new RespuestaCambioRequest(true, null), usuario.getId(), "ROLE_ADMIN");
+            } else {
+                cambioService.cancelar(id, usuario.getId(), "ROLE_ADMIN");
+            }
+            return HttpStatus.OK;
+        })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        assertThat(registroRepo.findAll()).filteredOn(r -> r.getAccion().endsWith("_CAMBIO")
+                && !r.getAccion().equals("PEDIR_CAMBIO") && r.getUsuario() != null
+                && r.getUsuario().getId().equals(usuario.getId())).hasSize(1);
+    }
+
+    private Long pedirCambioDeUnidad(String rut) {
+        Long beneficiarioId = inscribirEnMayo(rut);
+        return cambioService.pedir(beneficiarioId, new CambioRequest(Cambio.Tipo.UNIDAD, null),
+                usuario.getId(), "ROLE_ADMIN").id();
     }
 
     @Test

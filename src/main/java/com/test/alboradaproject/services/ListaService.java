@@ -54,6 +54,9 @@ public class ListaService {
     @Autowired
     private RegistroService registroService;
 
+    @Autowired
+    private CambioService cambioService;
+
     @Transactional(readOnly = true)
     public ListaResponse lista(Long pedida, Long operadorId, String rol) {
         Long unidadId = alcance.consultar(pedida, operadorId, rol);
@@ -81,7 +84,17 @@ public class ListaService {
                 .toList();
         return new ListaResponse(cobros.stream()
                 .map(c -> new ListaResponse.Cobro(c.id(), c.motivo(), sinMontos ? null : c.monto()))
-                .toList(), personas);
+                .toList(), personas, inactivos(todo, unidadId));
+    }
+
+    private List<ListaResponse.Inactivo> inactivos(boolean todo, Long unidadId) {
+        List<InactivoFila> filas = beneficiarioRepo.inactivos(todo, unidadId);
+        Map<Long, CambiosResponse.Estancia> estancias = cambioService
+                .estancias(filas.stream().map(InactivoFila::id).toList());
+        return filas.stream()
+                .map(f -> new ListaResponse.Inactivo(f.id(), f.nombre(), f.unidad(),
+                        estancias.get(f.id()).situacion(), estancias.get(f.id()).desde()))
+                .toList();
     }
 
     // Quiénes llevan la unidad de quien pregunta, con el Responsable primero

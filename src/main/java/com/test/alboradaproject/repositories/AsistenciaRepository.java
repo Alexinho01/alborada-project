@@ -19,4 +19,11 @@ public interface AsistenciaRepository extends JpaRepository<Asistencia, Long> {
             where r.unidad.id = :unidadId and r.fecha >= :desde and r.fecha <= :hasta
             order by r.fecha""")
     List<MarcaFila> marcas(Long unidadId, LocalDate desde, LocalDate hasta);
+
+    @Query("""
+            select new com.test.alboradaproject.dto.MarcaFila(a.beneficiario.id, r.fecha, a.marca)
+            from Asistencia a join a.reunion r
+            where a.beneficiario.id = :beneficiarioId and r.fecha >= :desde and r.fecha <= :hasta
+            order by r.fecha""")
+    List<MarcaFila> deBeneficiario(Long beneficiarioId, LocalDate desde, LocalDate hasta);
 }

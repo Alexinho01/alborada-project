@@ -171,6 +171,9 @@ public class PagoService {
         if (marcadas.stream().anyMatch(d -> d.getEstado().equals("ANULADA"))) {
             throw error(HttpStatus.CONFLICT, "Una de las deudas está anulada");
         }
+        if (marcadas.stream().anyMatch(d -> d.getEstado().equals("PERDONADA"))) {
+            throw error(HttpStatus.CONFLICT, "Una de las deudas está perdonada");
+        }
         if (marcadas.stream().anyMatch(d -> !d.getEstado().equals(PENDIENTE))) {
             throw error(HttpStatus.CONFLICT, "Una de las deudas ya está pagada");
         }
