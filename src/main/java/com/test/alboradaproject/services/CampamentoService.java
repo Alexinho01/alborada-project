@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.LocalDate;
 import java.util.*;
 import java.util.function.Function;
 import java.util.stream.Collectors;
@@ -54,6 +56,12 @@ public class CampamentoService {
     private UnidadRepository unidadRepo;
 
     @Autowired
+    private EventoRepository eventoRepo;
+
+    @Autowired
+    private Clock reloj;
+
+    @Autowired
     private BeneficiarioRepository beneficiarioRepo;
 
     @Autowired
@@ -80,7 +88,8 @@ public class CampamentoService {
             long beneficiarios = van.stream().filter(p -> p.beneficiarioId() != null).count();
             return new CampamentoResumen(c.getId(), c.getMotivo(), c.getVence(), c.getMonto(), c.getMontoApoderado(),
                     beneficiarios, van.size() - beneficiarios, c.getDirigentes(),
-                    juntado.getOrDefault(c.getId(), 0L), gastado.getOrDefault(c.getId(), 0L), van.isEmpty());
+                    juntado.getOrDefault(c.getId(), 0L), gastado.getOrDefault(c.getId(), 0L), van.isEmpty(),
+                    desde(c), hasta(c));
         }).toList();
     }
 
@@ -89,7 +98,12 @@ public class CampamentoService {
                 .map(u -> new PosiblesResponse.Unidad(u.getId(), u.getNombre(),
                         beneficiarioRepo.activosDe(u.getId())))
                 .toList();
-        return new PosiblesResponse(unidades, usuarioRepo.apoderadosActivos());
+        // Los que no han terminado y tienen fecha
+        List<PosiblesResponse.Evento> eventos = eventoRepo.proximos(true, null, LocalDate.now(reloj)).stream()
+                .filter(e -> e.fecha() != null)
+                .map(e -> new PosiblesResponse.Evento(e.id(), e.nombre(), e.unidad(), e.fecha(), e.fechaFin()))
+                .toList();
+        return new PosiblesResponse(unidades, usuarioRepo.apoderadosActivos(), eventos);
     }
 
     public CampamentoResponse ver(Long id) {
@@ -113,7 +127,8 @@ public class CampamentoService {
                                 p.beneficiarioId() != null ? p.beneficiario() : p.usuario(), p.unidad(), p.monto(),
                                 p.abonado(), p.monto().subtract(p.abonado())))
                         .toList(),
-                gastos, juntado, gastado, juntado - gastado);
+                gastos, juntado, gastado, juntado - gastado, desde(cobro), hasta(cobro),
+                cobro.getEvento() == null ? null : cobro.getEvento().getId());
     }
 
     // Para quien lo paga, solo lo suyo; a un apoderado sin relación le responde como si no existiera
@@ -143,7 +158,8 @@ public class CampamentoService {
                         .map(p -> new DesgloseResponse.Propio(p.beneficiarioId(), p.usuarioId(), p.monto(),
                                 p.abonado(), p.monto().subtract(p.abonado()),
                                 abonos.getOrDefault(p.deudaId(), List.of())))
-                        .toList());
+                        .toList(),
+                desde(cobro), hasta(cobro));
     }
 
     @Transactional
@@ -151,6 +167,8 @@ public class CampamentoService {
         Datos d = revisar(datos);
         cobroService.exigirPlazoVigente(datos.vence());
 
+        // El evento antes que las unidades, en el mismo orden que al corregirlo
+        Evento evento = eventoLibre(datos.eventoId(), 0);
         unidadRepo.findConBloqueoByOrderById();
         bloquearPersonas(d.beneficiarios(), d.usuarios(), Set.of(), Set.of());
         exigirSinRepetir(d, datos, 0);
@@ -162,6 +180,7 @@ public class CampamentoService {
         cobro.setMonto(precio.beneficiario());
         cobro.setMontoApoderado(precio.apoderado());
         cobro.setDirigentes(d.dirigentes());
+        cobro.setEvento(evento);
         cobroRepo.save(cobro);
         d.costos().forEach(c -> {
             c.setCobro(cobro);
@@ -180,6 +199,7 @@ public class CampamentoService {
     public CampamentoResponse editar(Long id, CampamentoRequest datos, Long operadorId, String rol) {
         Datos d = revisar(datos);
 
+        Evento evento = eventoLibre(datos.eventoId(), id);
         unidadRepo.findConBloqueoByOrderById();
         Cobro cobro = bloquear(id);
         List<PersonaCampamentoFila> antes = exigirVigente(id);
@@ -214,6 +234,7 @@ public class CampamentoService {
         cobro.setMotivo(d.nombre());
         cobro.setVence(datos.vence());
         cobro.setDirigentes(d.dirigentes());
+        cobro.setEvento(evento);
         if (!conPagos) {
             cobro.setMonto(nuevo.beneficiario());
             cobro.setMontoApoderado(nuevo.apoderado());
@@ -243,7 +264,7 @@ public class CampamentoService {
     @Transactional
     public void anular(Long id, String motivo, Long operadorId, String rol) {
         unidadRepo.findConBloqueoByOrderById();
-        bloquear(id);
+        Cobro cobro = bloquear(id);
         List<PersonaCampamentoFila> van = exigirVigente(id);
         bloquearPersonas(Set.of(), Set.of(), ids(van, PersonaCampamentoFila::beneficiarioId),
                 ids(van, PersonaCampamentoFila::usuarioId));
@@ -255,6 +276,8 @@ public class CampamentoService {
             throw error(HttpStatus.CONFLICT, "Primero anula los gastos de este campamento");
         }
         deudas.forEach(d -> d.setEstado(ANULADA));
+        // El evento queda libre para otro campamento
+        cobro.setEvento(null);
         registrar(operadorId, rol, "ANULAR_CAMPAMENTO", "cobro " + id + ": " + motivo.strip());
     }
 
@@ -383,6 +406,33 @@ public class CampamentoService {
         }
     }
 
+    // Con bloqueo: así no lo borran ni lo toman dos campamentos a la vez
+    private Evento eventoLibre(Long eventoId, long cobroId) {
+        if (eventoId == null) {
+            return null;
+        }
+        // El que ya tenía se acepta aunque después le quitaran la fecha
+        Evento evento = eventoRepo.findConBloqueoById(eventoId)
+                .filter(e -> e.getFecha() != null || cobroRepo.existsByIdAndEventoId(cobroId, eventoId))
+                .orElseThrow(() -> Montos.malo("Elige un evento que exista y tenga fecha"));
+        if (cobroRepo.existsByEventoIdAndIdNot(eventoId, cobroId)) {
+            throw error(HttpStatus.CONFLICT, "Ese evento ya tiene un campamento");
+        }
+        return evento;
+    }
+
+    private LocalDate desde(Cobro cobro) {
+        return cobro.getEvento() == null ? null : cobro.getEvento().getFecha();
+    }
+
+    private LocalDate hasta(Cobro cobro) {
+        Evento evento = cobro.getEvento();
+        if (evento == null) {
+            return null;
+        }
+        return evento.getFechaFin() == null ? evento.getFecha() : evento.getFechaFin();
+    }
+
     private void agregar(Cobro cobro, Beneficiario beneficiario, Usuario usuario) {
         Deuda deuda = new Deuda();
         deuda.setTipo(TipoDeuda.BENEFICIOS);
@@ -433,7 +483,8 @@ public class CampamentoService {
         return cobro.getMonto().stripTrailingZeros().toPlainString() + " por beneficiario, "
                 + cobro.getMontoApoderado().stripTrailingZeros().toPlainString() + " por apoderado, "
                 + d.beneficiarios().size() + " beneficiarios, " + d.usuarios().size() + " apoderados, "
-                + d.dirigentes() + " dirigentes";
+                + d.dirigentes() + " dirigentes"
+                + (cobro.getEvento() == null ? "" : ", evento " + cobro.getEvento().getId());
     }
 
     private void registrar(Long operadorId, String rol, String accion, String detalle) {

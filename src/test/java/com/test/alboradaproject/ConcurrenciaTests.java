@@ -716,7 +716,7 @@ class ConcurrenciaTests {
         long nino = inscribirEnMayo("99000091-3");
         long id = campamentoService.crear(new CampamentoRequest("Verano", LocalDate.of(2027, 1, 15), 0,
                 List.of(new CampamentoRequest.Costo("Bus", BigDecimal.valueOf(10000), 1, null, Costo.Pagan.TODOS)),
-                List.of(nino), null), usuario.getId(), "ROLE_TESORERO").id();
+                List.of(nino), null, null), usuario.getId(), "ROLE_TESORERO").id();
         long deuda = campamentoService.ver(id).personas().getFirst().deudaId();
         demorar("REGISTRAR_ABONO");
 

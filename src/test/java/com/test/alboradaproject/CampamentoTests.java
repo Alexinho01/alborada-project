@@ -278,6 +278,92 @@ class CampamentoTests {
     }
 
     @Test
+    void laListaDeCobrosMarcaLosCampamentos() throws Exception {
+        // El apoderado no tiene nada que pagar y su deuda queda PAGADO, sin que el campamento cuente como anulado
+        crear("Solo camión", "[{\"nombre\": \"Camión\", \"valor\": 1000, \"cantidad\": 1,"
+                + " \"pagan\": \"BENEFICIARIOS\"}]", ids(ana), ids(mama));
+        enviar(tesorero, post("/api/cobros"),
+                "{\"motivo\": \"Polera\", \"monto\": 5000, \"vence\": \"2027-01-15\", \"todoElGrupo\": true}")
+                .andExpect(status().isCreated());
+
+        String cobros = leer(tesorero, "/api/cobros");
+
+        assertThat(JsonPath.<List<Boolean>>read(cobros, "$[*].campamento")).containsExactly(false, true);
+        assertThat(JsonPath.<List<Boolean>>read(cobros, "$[*].anulado")).containsExactly(false, false);
+    }
+
+    @Test
+    void lasFechasVienenDelEventoDelCalendario() throws Exception {
+        long verano = evento("Verano en Codegua", "\"2027-01-05\"", "\"2027-01-12\"");
+        long sinFecha = evento("Por definir", "null", "null");
+        long unDia = evento("Salida", "\"2027-01-20\"", "null");
+        String posibles = leer(tesorero, "/api/campamentos/posibles");
+        assertThat(JsonPath.<List<String>>read(posibles, "$.eventos[*].nombre"))
+                .containsExactly("Verano en Codegua", "Salida");
+
+        pedirConEvento(post("/api/campamentos"), "Verano", ids(ana, beto), sinFecha)
+                .andExpect(status().isBadRequest());
+        pedirConEvento(post("/api/campamentos"), "Verano", ids(ana, beto), 999999)
+                .andExpect(status().isBadRequest());
+        long id = id(pedirConEvento(post("/api/campamentos"), "Verano", ids(ana, beto), verano));
+        long otro = crear("Otro", COSTOS, ids(carla), "[]");
+        pedirConEvento(put("/api/campamentos/" + otro), "Otro", ids(carla), verano)
+                .andExpect(status().isConflict());
+        assertThat(JsonPath.<String>read(leer(tesorero, "/api/campamentos/" + otro), "$.desde")).isNull();
+
+        // El desglose lleva las fechas y nada más del evento
+        String desglose = leer(entrar("mama"), "/api/campamentos/" + id + "/desglose");
+        assertThat(JsonPath.<String>read(desglose, "$.desde")).isEqualTo("2027-01-05");
+        assertThat(JsonPath.<String>read(desglose, "$.hasta")).isEqualTo("2027-01-12");
+        assertThat(desglose).doesNotContain("Codegua", "Encargada", "evento");
+
+        enviar(tesorero, put("/api/eventos/" + verano),
+                cuerpoEvento("Verano en Codegua", "\"2027-01-06\"", "null")).andExpect(status().isOk());
+        String lista = leer(tesorero, "/api/campamentos");
+        assertThat(JsonPath.<List<String>>read(lista, "$[?(@.id == " + id + ")].desde")).containsExactly("2027-01-06");
+        assertThat(JsonPath.<List<String>>read(lista, "$[?(@.id == " + id + ")].hasta")).containsExactly("2027-01-06");
+
+        enviar(tesorero, delete("/api/eventos/" + verano), "").andExpect(status().isConflict());
+        // Sin fecha, el campamento que ya lo tenía se puede seguir corrigiendo
+        enviar(tesorero, put("/api/eventos/" + verano), cuerpoEvento("Verano en Codegua", "null", "null"))
+                .andExpect(status().isOk());
+        pedirConEvento(put("/api/campamentos/" + id), "Verano", ids(ana, beto), verano).andExpect(status().isOk());
+
+        // Con pagos también se cambia
+        abonar(id, deuda(id, "Ana"), "1000").andExpect(status().isCreated());
+        pedirConEvento(put("/api/campamentos/" + id), "Verano", ids(ana, beto), unDia).andExpect(status().isOk());
+        assertThat(numero(leer(tesorero, "/api/campamentos/" + id), "$.eventoId")).isEqualTo(unDia);
+        enviar(tesorero, delete("/api/eventos/" + verano), "").andExpect(status().isNoContent());
+
+        // Anulado lo suelta y otro lo puede usar
+        anular(otro).andExpect(status().isNoContent());
+        long tercero = id(pedirConEvento(post("/api/campamentos"), "Tercero", ids(carla),
+                evento("Invierno", "\"2027-07-01\"", "null")));
+        long invierno = numero(leer(tesorero, "/api/campamentos/" + tercero), "$.eventoId");
+        anular(tercero).andExpect(status().isNoContent());
+        assertThat(JsonPath.<String>read(leer(tesorero, "/api/campamentos/" + tercero), "$.desde")).isNull();
+        pedirConEvento(post("/api/campamentos"), "Cuarto", ids(carla), invierno).andExpect(status().isCreated());
+    }
+
+    private long evento(String nombre, String fecha, String fechaFin) throws Exception {
+        MockHttpSession sesion = entrar(usuarioRepo.findByEmail("rg@prueba.invalid")
+                .orElseGet(() -> usuario("rg", null, "ROLE_RESPONSABLE_GRUPO")).getNombre());
+        return numero(texto(enviar(sesion, post("/api/eventos"), cuerpoEvento(nombre, fecha, fechaFin))
+                .andExpect(status().is2xxSuccessful())), "$.id");
+    }
+
+    private String cuerpoEvento(String nombre, String fecha, String fechaFin) {
+        return ("{\"nombre\": \"%s\", \"tipo\": \"GRUPO\", \"fecha\": %s, \"fechaFin\": %s,"
+                + " \"encargado\": \"Encargada\"}").formatted(nombre, fecha, fechaFin);
+    }
+
+    private ResultActions pedirConEvento(MockHttpServletRequestBuilder pedido, String nombre, String beneficiarios,
+                                         long eventoId) throws Exception {
+        String cuerpo = cuerpo(nombre, COSTOS, beneficiarios, "[" + (nombre.equals("Verano") ? mama : "") + "]");
+        return enviar(tesorero, pedido, cuerpo.substring(0, cuerpo.length() - 1) + ", \"eventoId\": " + eventoId + "}");
+    }
+
+    @Test
     void noSeAceptanMontosQueDesbordenNiPersonasQueNoVan() throws Exception {
         for (String costo : List.of(
                 "\"valor\": 99999999, \"cantidad\": 100000, \"pagan\": \"TODOS\"",

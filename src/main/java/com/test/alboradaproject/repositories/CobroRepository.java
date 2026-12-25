@@ -7,6 +7,7 @@ import com.test.alboradaproject.dto.CobroResumenResponse;
 import com.test.alboradaproject.dto.PlanillaResponse;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -26,9 +27,10 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
                 c.id, c.motivo, c.monto, c.vence, un.nombre, count(d),
                 sum(case when d.estado = 'PAGADO' then 1 else 0 end),
                 sum(case when d.estado = 'ANULADA' then 1 else 0 end),
-                case when c.obligatorias is null then false else true end)
+                case when c.obligatorias is null then false else true end,
+                case when c.dirigentes is null then false else true end)
             from Cobro c left join Deuda d on d.cobro = c left join c.unidad un
-            group by c.id, c.motivo, c.monto, c.vence, un.nombre, c.obligatorias
+            group by c.id, c.motivo, c.monto, c.vence, un.nombre, c.obligatorias, c.dirigentes
             order by c.id desc
             """)
     List<CobroResumenResponse> listar(Pageable pagina);
@@ -53,7 +55,14 @@ public interface CobroRepository extends JpaRepository<Cobro, Long> {
             order by c.vence, c.id""")
     List<CobroColumnaFila> deLaLista(boolean todo, Long unidadId, LocalDate desde, LocalDate hasta);
 
+    @EntityGraph(attributePaths = "evento")
     List<Cobro> findByDirigentesNotNullOrderByIdDesc();
+
+    boolean existsByEventoId(Long eventoId);
+
+    boolean existsByEventoIdAndIdNot(Long eventoId, Long id);
+
+    boolean existsByIdAndEventoId(Long id, Long eventoId);
 
     boolean existsByIdAndDirigentesNotNull(Long id);
 

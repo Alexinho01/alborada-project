@@ -9,7 +9,8 @@ import java.util.List;
 
 public record CampamentoResponse(Long id, String nombre, LocalDate vence, BigDecimal precio,
                                  BigDecimal precioApoderado, int dirigentes, boolean anulado, List<Costo> costos,
-                                 List<Persona> personas, List<Gasto> gastos, long juntado, long gastado, long caja) {
+                                 List<Persona> personas, List<Gasto> gastos, long juntado, long gastado, long caja,
+                                 LocalDate desde, LocalDate hasta, Long eventoId) {
 
     public record Costo(Long id, String nombre, long valor, int cantidad, Integer dias, Pagan pagan, long previsto,
                         long gastado) {

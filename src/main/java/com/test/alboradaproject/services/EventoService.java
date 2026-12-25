@@ -6,6 +6,7 @@ import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.dto.EventoFila;
 import com.test.alboradaproject.dto.EventoRequest;
 import com.test.alboradaproject.dto.EventoResponse;
+import com.test.alboradaproject.repositories.CobroRepository;
 import com.test.alboradaproject.repositories.EventoRepository;
 import com.test.alboradaproject.repositories.UnidadRepository;
 import com.test.alboradaproject.repositories.UsuarioRepository;
@@ -39,6 +40,9 @@ public class EventoService {
 
     @Autowired
     private UnidadRepository unidadRepo;
+
+    @Autowired
+    private CobroRepository cobroRepo;
 
     @Autowired
     private UsuarioRepository usuarioRepo;
@@ -86,6 +90,11 @@ public class EventoService {
     @Transactional
     public void quitar(Long id, Long operadorId, String rol) {
         Evento evento = editable(id, operadorId, rol);
+        // Con el evento ya bloqueado: nadie lo liga a un campamento mientras se borra
+        if (cobroRepo.existsByEventoId(id)) {
+            throw error(HttpStatus.CONFLICT,
+                    "Ese evento es la fecha de un campamento: primero quítalo del campamento o anúlalo");
+        }
         eventoRepo.delete(evento);
         registrar(operadorId, rol, "QUITAR_EVENTO", detalle(evento));
     }

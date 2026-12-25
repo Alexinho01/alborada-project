@@ -39,6 +39,13 @@ public class Cobro {
 
     private Integer dirigentes;
 
+    // Un campamento puede tomar sus fechas de un evento del calendario
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "evento_id")
+    @ToString.Exclude
+    @EqualsAndHashCode.Exclude
+    private Evento evento;
+
     // Sin unidad, el cobro es para todo el grupo
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "unidad_id")

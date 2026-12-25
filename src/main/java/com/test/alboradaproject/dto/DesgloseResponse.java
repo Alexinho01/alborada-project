@@ -10,7 +10,7 @@ import java.util.List;
 
 // Lo que ven las familias: sin nombres, sin pagos de otros y sin gastos reales
 public record DesgloseResponse(String nombre, LocalDate vence, BigDecimal precio, BigDecimal precioApoderado,
-                               List<Costo> costos, List<Propio> mios) {
+                               List<Costo> costos, List<Propio> mios, LocalDate desde, LocalDate hasta) {
 
     public record Costo(String nombre, long valor, int cantidad, Integer dias, long total, long entre) {
     }
