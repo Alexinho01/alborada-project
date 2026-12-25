@@ -139,7 +139,7 @@ class CorreccionesTests {
         assertThat(uno(anulados, deCredencial, "deudas[*].motivo")).isEqualTo(List.of("Credencial"));
         assertThat(uno(anulados, deVenta, "deudas[*].motivo")).isEqualTo(List.of("Rifa"));
         assertThat(uno(anulados, deVenta, "motivo")).isEqualTo("Se arrepintió");
-        assertThat(uno(anulados, deAbono, "deudas[*].motivo")).isEqualTo(List.of("Abono Verano"));
+        assertThat(uno(anulados, deAbono, "deudas[*].motivo")).isEqualTo(List.of("Parte de Verano"));
         assertThat(uno(anulados, deAbono, "anuladoPor")).isEqualTo("tesorero");
         // La lista normal sigue sin ellos
         assertThat(numero(leer(tesorero, "/api/pagos"), "$.length()")).isZero();

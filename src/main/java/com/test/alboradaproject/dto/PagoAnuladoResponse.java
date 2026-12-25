@@ -20,7 +20,7 @@ public record PagoAnuladoResponse(Long id, LocalDateTime fecha, BigDecimal total
         DeudaFila primera = filas.isEmpty() ? null : filas.getFirst();
         List<Pagado> deudas = filas.stream().map(d -> {
             String motivo = DeudaResponse.motivo(d.tipo(), d.motivo());
-            return new Pagado(d.id(), d.tipo(), d.campamentoId() == null ? motivo : "Abono " + motivo, d.mes());
+            return new Pagado(d.id(), d.tipo(), d.campamentoId() == null ? motivo : "Parte de " + motivo, d.mes());
         }).toList();
         return new PagoAnuladoResponse(p.id(), p.fecha(), p.total(), p.medio(),
                 primera == null ? null : primera.beneficiarioId(), primera == null ? null : primera.usuarioId(),

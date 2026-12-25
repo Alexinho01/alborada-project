@@ -41,10 +41,10 @@ function Lista({ datos, anular }: { datos: LoGastado; anular: (g: Gasto) => void
         <div className="caja cuatro-montos">
           {[
             ['Queda del grupo', datos.grupo.queda],
-            ['Gastado del grupo', datos.grupo.gastado - (datos.grupo.aportes ?? 0)],
-            ...(datos.grupo.aportes ? [['Aportes a unidades', datos.grupo.aportes]] : []),
+            ['Ya pagó el grupo', datos.grupo.gastado - (datos.grupo.aportes ?? 0)],
+            ...(datos.grupo.aportes ? [['Se dio a las unidades', datos.grupo.aportes]] : []),
             ['Queda de formación', datos.formacion.queda],
-            ['Gastado de formación', datos.formacion.gastado],
+            ['Ya se pagó en formación', datos.formacion.gastado],
           ].map(([titulo, n]) => (
             <div key={titulo}>
               <span className="s">{titulo}</span>

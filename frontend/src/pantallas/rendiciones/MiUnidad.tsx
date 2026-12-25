@@ -85,9 +85,9 @@ function Mes({ mes }: { mes: string }) {
         <section className="rep arriba-rend">
           <div className="caja tres-montos">
             {[
-              ['Recaudado (*)', r.recaudado],
+              ['Un tercio de las cuotas (*)', r.recaudado],
               ...(r.aporte ? [['Puso el grupo', r.aporte]] : []),
-              ['Gastado', r.gastado],
+              ['Ya se devolvió por compras', r.gastado],
               ['Queda para la unidad', r.queda],
             ].map(([titulo, n]) => (
               <div key={titulo}>

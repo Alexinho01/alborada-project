@@ -187,7 +187,7 @@ class CampamentoTests {
         String pagos = leer(tesorero, "/api/pagos");
         assertThat(numeros(pagos, "$[?(@.id == " + primero + ")].deudas[0].monto")).containsExactly(10000);
         assertThat(JsonPath.<List<String>>read(pagos, "$[?(@.id == " + primero + ")].deudas[0].motivo"))
-                .containsExactly("Abono Verano");
+                .containsExactly("Parte de Verano");
         reloj.fijar("2026-12-20");
 
         // Completa, y después se anula el del medio

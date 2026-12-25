@@ -91,7 +91,7 @@ function Mes({ mes }: { mes: string }) {
               <tr>
                 <th scope="col">Unidad</th>
                 <th scope="col" className="r">
-                  Recaudado
+                  De las cuotas
                 </th>
                 {conAporte && (
                   <th scope="col" className="r">
@@ -99,7 +99,7 @@ function Mes({ mes }: { mes: string }) {
                   </th>
                 )}
                 <th scope="col" className="r">
-                  Gastado
+                  Ya se devolvió
                 </th>
                 <th scope="col" className="r">
                   Queda
@@ -112,7 +112,7 @@ function Mes({ mes }: { mes: string }) {
                   <td className="a">
                     <Unidad nombre={r.unidad} />
                   </td>
-                  <td className="r" data-l="Recaudado">
+                  <td className="r" data-l="De las cuotas">
                     {monto(r.recaudado ?? 0)}
                   </td>
                   {conAporte && (
@@ -120,7 +120,7 @@ function Mes({ mes }: { mes: string }) {
                       {monto(r.aporte ?? 0)}
                     </td>
                   )}
-                  <td className="r" data-l="Gastado">
+                  <td className="r" data-l="Ya se devolvió">
                     {monto(r.gastado ?? 0)}
                   </td>
                   <td className="r" data-l="Queda">

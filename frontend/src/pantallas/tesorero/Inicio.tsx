@@ -114,17 +114,17 @@ function Parte({ titulo, caja, origen }: { titulo: string; caja: Caja; origen: s
         <p className="n grande">{monto(caja.queda)}</p>
         <div className="li">
           <span>
-            Recaudado<span className="s">{origen}</span>
+            Ha entrado<span className="s">{origen}</span>
           </span>
           <b>{monto(caja.recaudado)}</b>
         </div>
         <div className="li">
-          <span>Gastado</span>
+          <span>Ya se pagó</span>
           <b>{monto(caja.gastado - (caja.aportes ?? 0))}</b>
         </div>
         {!!caja.aportes && (
           <div className="li">
-            <span>Aportes a unidades</span>
+            <span>Se dio a las unidades</span>
             <b>{monto(caja.aportes)}</b>
           </div>
         )}

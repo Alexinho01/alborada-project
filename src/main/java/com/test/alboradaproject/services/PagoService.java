@@ -339,7 +339,7 @@ public class PagoService {
                         : "usuario " + persona.usuarioId())
                         + ", deudas [" + deuda.getId() + "], monto " + monto);
         return new PagoResponse(pago.getId(), pago.getFecha(), monto, pago.getMedio(), List.of(new DeudaResponse(
-                deuda.getId(), deuda.getTipo(), "Abono " + deuda.getMotivo(), null, monto, BigDecimal.ZERO)));
+                deuda.getId(), deuda.getTipo(), "Parte de " + deuda.getMotivo(), null, monto, BigDecimal.ZERO)));
     }
 
     private void agregarAbono(Deuda deuda, Pago pago, BigDecimal monto) {
