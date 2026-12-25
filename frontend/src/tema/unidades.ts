@@ -8,7 +8,7 @@ import scouts from './unidades-logos/scouts.svg'
 // Colores (el principal y, si tiene, el segundo) y logo de cada unidad, según el manual de marca
 const colores: Record<string, [string, string?]> = {
   Golondrinas: ['#002277', '#FFCC00'],
-  Lobatos: ['#000099', '#FFDE17'],
+  Lobatos: ['#FFDE17', '#000099'],
   Guías: ['#02A9D8', '#FFC600'],
   Scouts: ['#008239'],
   Pioneros: ['#4B3C8F'],
