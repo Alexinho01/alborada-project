@@ -55,4 +55,9 @@ public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
     List<OpcionResponse> sinCredencial(String temporada);
 
     boolean existsByRolesNombre(String nombre);
+
+    boolean existsByRolesNombreAndActivoTrueAndIdNot(String nombre, Long id);
+
+    @Query("select distinct u from Usuario u left join fetch u.roles left join fetch u.unidad order by u.nombre, u.id")
+    List<Usuario> todas();
 }

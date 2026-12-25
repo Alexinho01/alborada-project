@@ -34,6 +34,30 @@ public class UsuarioController {
         return usuarioService.crear(datos, sesion.id(), Sesion.rol(auth));
     }
 
+    @PutMapping("/{id}")
+    public UsuarioResponse editar(@PathVariable Long id, @Valid @RequestBody UsuarioRequest datos,
+                                  @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        UsuarioService.CuentaEditada editada = usuarioService.editar(id, datos, sesion.id(), Sesion.rol(auth));
+        if (editada.cerrarSesiones()) {
+            sesionService.cerrarSesiones(id);
+        }
+        return editada.cuenta();
+    }
+
+    @PutMapping("/{id}/activa")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void activar(@PathVariable Long id, @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        usuarioService.activar(id, sesion.id(), Sesion.rol(auth));
+    }
+
+    @DeleteMapping("/{id}/activa")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void desactivar(@PathVariable Long id, @AuthenticationPrincipal Sesion sesion, Authentication auth) {
+        if (usuarioService.desactivar(id, sesion.id(), Sesion.rol(auth))) {
+            sesionService.cerrarSesiones(id);
+        }
+    }
+
     @PutMapping("/{id}/comite")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void darComite(@PathVariable Long id, @AuthenticationPrincipal Sesion sesion, Authentication auth) {

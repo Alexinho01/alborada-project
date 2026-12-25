@@ -1,6 +1,7 @@
 package com.test.alboradaproject.services;
 
 import com.test.alboradaproject.domain.entities.Role;
+import com.test.alboradaproject.domain.entities.Unidad;
 import com.test.alboradaproject.domain.entities.Usuario;
 import com.test.alboradaproject.dto.ApoderadoRequest;
 import com.test.alboradaproject.dto.EnlaceResponse;
@@ -18,8 +19,12 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 public class UsuarioService {
@@ -39,6 +44,9 @@ public class UsuarioService {
     @Autowired
     private RegistroService registroService;
 
+    public record CuentaEditada(UsuarioResponse cuenta, boolean cerrarSesiones) {
+    }
+
     public record CuentaApoderado(Usuario usuario, boolean nueva) {
     }
 
@@ -57,7 +65,7 @@ public class UsuarioService {
     @Transactional
     public List<UsuarioResponse> listar(Long adminId, String rol) {
         registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "VER_USUARIOS", null);
-        return usuarioRepo.findAll().stream().map(UsuarioResponse::de).toList();
+        return usuarioRepo.todas().stream().map(UsuarioResponse::de).toList();
     }
 
     @Transactional
@@ -76,17 +84,13 @@ public class UsuarioService {
         usuario.setNombre(contacto.nombre());
         usuario.setEmail(correo);
         usuario.setTelefono(telefono);
-        for (String nombre : datos.roles()) {
-            usuario.getRoles().add(roleRepo.findByNombre(nombre)
-                    .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "Hay un rol que no existe")));
-        }
+        datos.roles().forEach(nombre -> usuario.getRoles().add(buscarRol(nombre)));
         if (datos.unidadId() != null) {
-            usuario.setUnidad(unidadRepo.findById(datos.unidadId())
-                    .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "La unidad no existe")));
-        } else if (datos.roles().stream().anyMatch(r -> r.endsWith("_UNIDAD"))) {
+            usuario.setUnidad(buscarUnidad(datos.unidadId()));
+        } else if (conRolDeUnidad(datos.roles())) {
             throw error(HttpStatus.BAD_REQUEST, "Los roles de unidad necesitan una unidad");
         }
-        guardarNuevo(usuario);
+        guardar(usuario);
 
         registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "CREAR_USUARIO",
                 "usuario " + usuario.getId() + " con roles " + datos.roles());
@@ -97,7 +101,116 @@ public class UsuarioService {
     public EnlaceResponse crearEnlace(Long usuarioId, Long adminId, String rol) {
         Usuario usuario = usuarioRepo.findConBloqueoById(usuarioId)
                 .orElseThrow(() -> error(HttpStatus.NOT_FOUND, "El usuario no existe"));
+        if (!usuario.isActivo()) {
+            throw error(HttpStatus.CONFLICT, "La cuenta está desactivada");
+        }
         return enlazar(usuario, adminId, rol);
+    }
+
+    @Transactional
+    public CuentaEditada editar(Long usuarioId, UsuarioRequest datos, Long adminId, String rol) {
+        bloquearAdministradores();
+        Usuario cuenta = cuentaBloqueada(usuarioId);
+        Contacto contacto = validarContacto(datos.nombre(), datos.correo(), datos.telefono());
+        if (contacto.correo() != null && usuarioRepo.findByEmail(contacto.correo())
+                .filter(otra -> !otra.getId().equals(usuarioId)).isPresent()) {
+            throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo");
+        }
+        if (contacto.telefono() != null && usuarioRepo.findByTelefono(contacto.telefono())
+                .filter(otra -> !otra.getId().equals(usuarioId)).isPresent()) {
+            throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese teléfono");
+        }
+
+        Set<String> antes = cuenta.getRoles().stream().map(Role::getNombre).collect(Collectors.toSet());
+        Set<String> despues = datos.roles();
+        List<Role> nuevos = despues.stream().filter(r -> !antes.contains(r)).sorted().map(this::buscarRol).toList();
+        List<String> perdidos = antes.stream().filter(r -> !despues.contains(r)).sorted().toList();
+        if (antes.contains("ROLE_APODERADO") != despues.contains("ROLE_APODERADO")) {
+            throw error(HttpStatus.BAD_REQUEST, "El rol de apoderado no se da ni se quita aquí");
+        }
+        Unidad unidad = null;
+        if (conRolDeUnidad(despues)) {
+            if (datos.unidadId() == null) {
+                throw error(HttpStatus.BAD_REQUEST, "Los roles de unidad necesitan una unidad");
+            }
+            unidad = buscarUnidad(datos.unidadId());
+        }
+        if (perdidos.contains("ROLE_ADMIN")) {
+            exigirOtroAdministrador(cuenta);
+        }
+
+        boolean otroNombre = !contacto.nombre().equals(cuenta.getNombre());
+        boolean otroCorreo = distintos(contacto.correo(), cuenta.getEmail());
+        boolean otroTelefono = !Objects.equals(contacto.telefono(), cuenta.getTelefono());
+        boolean otraUnidad = !Objects.equals(unidad, cuenta.getUnidad());
+
+        if (!nuevos.isEmpty()) {
+            fijarUltimoRol(cuenta);
+        }
+        cuenta.getRoles().removeIf(r -> perdidos.contains(r.getNombre()));
+        cuenta.getRoles().addAll(nuevos);
+        if (!despues.contains(cuenta.getUltimoRol())) {
+            cuenta.setUltimoRol(null);
+        }
+        cuenta.setNombre(contacto.nombre());
+        cuenta.setEmail(contacto.correo());
+        cuenta.setTelefono(contacto.telefono());
+        cuenta.setUnidad(unidad);
+        // Pudieron llegarle a otra persona
+        if (otroCorreo || otroTelefono) {
+            enlaceService.anular(cuenta);
+        }
+        guardar(cuenta);
+
+        List<String> cambios = new ArrayList<>();
+        if (otroNombre) {
+            cambios.add("cambia nombre");
+        }
+        if (otroCorreo) {
+            cambios.add("cambia correo");
+        }
+        if (otroTelefono) {
+            cambios.add("cambia teléfono");
+        }
+        if (otraUnidad) {
+            cambios.add(unidad == null ? "queda sin unidad" : "pasa a la unidad " + unidad.getId());
+        }
+        nuevos.forEach(r -> cambios.add("agrega " + r.getNombre()));
+        perdidos.forEach(r -> cambios.add("quita " + r));
+        if (!cambios.isEmpty()) {
+            registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "EDITAR_USUARIO",
+                    "usuario " + usuarioId + ": " + String.join(", ", cambios));
+        }
+        return new CuentaEditada(UsuarioResponse.de(cuenta), otraUnidad || !perdidos.isEmpty());
+    }
+
+    // Devuelve si estaba activa
+    @Transactional
+    public boolean desactivar(Long usuarioId, Long adminId, String rol) {
+        bloquearAdministradores();
+        Usuario cuenta = cuentaBloqueada(usuarioId);
+        if (!cuenta.isActivo()) {
+            return false;
+        }
+        if (cuenta.getRoles().stream().anyMatch(r -> r.getNombre().equals("ROLE_ADMIN"))) {
+            exigirOtroAdministrador(cuenta);
+        }
+        cuenta.setActivo(false);
+        enlaceService.anular(cuenta);
+        registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "DESACTIVAR_CUENTA",
+                "usuario " + usuarioId);
+        return true;
+    }
+
+    @Transactional
+    public void activar(Long usuarioId, Long adminId, String rol) {
+        Usuario cuenta = cuentaBloqueada(usuarioId);
+        if (cuenta.isActivo()) {
+            return;
+        }
+        cuenta.setActivo(true);
+        registroService.registrar(usuarioRepo.getReferenceById(adminId), rol, "ACTIVAR_CUENTA",
+                "usuario " + usuarioId);
     }
 
     // Presidencia y secretaría del comité de apoderados. Repetirlo no cambia nada
@@ -133,13 +246,46 @@ public class UsuarioService {
     }
 
     private void agregarRol(Usuario cuenta, Role nuevo, Usuario operador, String rol) {
-        // Sin último rol se entra con el primero por orden alfabético, y el nuevo podría pasar adelante
-        if (cuenta.getUltimoRol() == null) {
-            cuenta.setUltimoRol(cuenta.getRoles().stream().map(Role::getNombre).sorted().findFirst().orElse(null));
-        }
+        fijarUltimoRol(cuenta);
         cuenta.getRoles().add(nuevo);
         registroService.registrar(operador, rol, "AGREGAR_ROL",
                 "usuario " + cuenta.getId() + ", rol " + nuevo.getNombre());
+    }
+
+    // Sin último rol se entra con el primero por orden alfabético, y uno nuevo podría pasar adelante
+    private void fijarUltimoRol(Usuario cuenta) {
+        if (cuenta.getUltimoRol() == null) {
+            cuenta.setUltimoRol(cuenta.getRoles().stream().map(Role::getNombre).sorted().findFirst().orElse(null));
+        }
+    }
+
+    private void bloquearAdministradores() {
+        roleRepo.findConBloqueoByNombre("ROLE_ADMIN").orElseThrow();
+    }
+
+    // Se llama con los administradores bloqueados
+    private void exigirOtroAdministrador(Usuario cuenta) {
+        if (cuenta.isActivo()
+                && !usuarioRepo.existsByRolesNombreAndActivoTrueAndIdNot("ROLE_ADMIN", cuenta.getId())) {
+            throw error(HttpStatus.CONFLICT, "Es el único administrador activo");
+        }
+    }
+
+    private Role buscarRol(String nombre) {
+        return roleRepo.findByNombre(nombre)
+                .orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "Hay un rol que no existe"));
+    }
+
+    private Unidad buscarUnidad(Long id) {
+        return unidadRepo.findById(id).orElseThrow(() -> error(HttpStatus.BAD_REQUEST, "La unidad no existe"));
+    }
+
+    private static boolean conRolDeUnidad(Set<String> roles) {
+        return roles.stream().anyMatch(r -> r.endsWith("_UNIDAD"));
+    }
+
+    private static boolean distintos(String uno, String otro) {
+        return uno == null ? otro != null : !uno.equalsIgnoreCase(otro);
     }
 
     // Liga la cuenta del correo o teléfono, o crea una nueva solo con el rol de apoderado
@@ -159,7 +305,7 @@ public class UsuarioService {
             nueva.setEmail(contacto.correo());
             nueva.setTelefono(contacto.telefono());
             nueva.getRoles().add(apoderado);
-            guardarNuevo(nueva);
+            guardar(nueva);
             registroService.registrar(operador, rol, "CREAR_USUARIO",
                     "usuario " + nueva.getId() + " con roles [ROLE_APODERADO]");
             return new CuentaApoderado(nueva, true);
@@ -223,11 +369,11 @@ public class UsuarioService {
         return ingresado != null && guardado != null && !ingresado.equalsIgnoreCase(guardado);
     }
 
-    private void guardarNuevo(Usuario usuario) {
+    private void guardar(Usuario usuario) {
         try {
             usuarioRepo.saveAndFlush(usuario);
         } catch (DataIntegrityViolationException e) {
-            // Otra creación simultánea ganó con el mismo correo o teléfono
+            // Otra cuenta ganó el mismo correo o teléfono al mismo tiempo
             throw error(HttpStatus.CONFLICT, "Ya existe una cuenta con ese correo o teléfono");
         }
     }

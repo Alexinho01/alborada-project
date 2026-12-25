@@ -621,6 +621,33 @@ class ConcurrenciaTests {
     }
 
     @Test
+    void dosAdministradoresQuitandoseElRolALaVezNoDejanCero() throws Exception {
+        TransactionTemplate tx = new TransactionTemplate(transacciones);
+        List<Long> previos = tx.execute(t -> usuarioRepo.findAll().stream()
+                .filter(u -> u.isActivo() && u.getRoles().stream().anyMatch(r -> r.getNombre().equals("ROLE_ADMIN")))
+                .map(u -> {
+                    u.setActivo(false);
+                    return u.getId();
+                }).toList());
+        try {
+            List<Long> ids = List.of("900000077", "900000078").stream()
+                    .map(telefono -> usuarioService.crear(
+                            new UsuarioRequest("Prueba", null, telefono, Set.of("ROLE_ADMIN"), null),
+                            usuario.getId(), "ROLE_ADMIN").id())
+                    .toList();
+            demorar("DESACTIVAR_CUENTA");
+            AtomicInteger turno = new AtomicInteger();
+
+            assertThat(aLaVez(() -> {
+                usuarioService.desactivar(ids.get(turno.getAndIncrement()), usuario.getId(), "ROLE_ADMIN");
+                return HttpStatus.OK;
+            })).containsExactlyInAnyOrder(HttpStatus.OK, HttpStatus.CONFLICT);
+        } finally {
+            tx.executeWithoutResult(t -> usuarioRepo.findAllById(previos).forEach(u -> u.setActivo(true)));
+        }
+    }
+
+    @Test
     void quitarMientrasSeCorrigeNoReviveLaNoticia() throws Exception {
         Long id = noticiaService.publicar(new NoticiaRequest("Aviso", "texto", null), usuario.getId(), "ROLE_ADMIN").id();
         demorar("CORREGIR_NOTICIA");

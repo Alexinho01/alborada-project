@@ -141,7 +141,9 @@ class SesionTests {
 
         mvc.perform(get("/api/registro-cambios").session(sesion))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].accion").value("ENTRAR"))
+                // Las entradas se ven solo al pedir ese tipo
+                .andExpect(jsonPath("$[?(@.accion == 'ENTRAR')]").isEmpty())
+                .andExpect(jsonPath("$[0].accion").value("CREAR_CONTRASENA"))
                 .andExpect(jsonPath("$[?(@.accion == 'CREAR_USUARIO' && @.correo == 'jefatura@prueba.invalid')].rol").value("ROLE_ADMIN"))
                 .andExpect(jsonPath("$[?(@.accion == 'GENERAR_ENLACE')].correo").value("jefatura@prueba.invalid"))
                 .andExpect(jsonPath("$[?(@.accion == 'CREAR_CONTRASENA')].nombre").value("Ana Muñoz"));

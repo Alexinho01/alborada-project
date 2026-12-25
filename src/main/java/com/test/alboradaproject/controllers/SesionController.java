@@ -46,9 +46,9 @@ public class SesionController {
         SesionResponse sesion = sesionService.entrar(datos.usuario(), datos.contrasena());
         Authentication auth = abrirSesion(sesion, request, response);
         // Si cambió mientras se abría la sesión, el cierre de sesiones no alcanzó a verla
-        if (!sesionService.contrasenaVigente(sesion.id(), datos.contrasena())) {
+        if (!sesionService.sigueVigente(sesion.id(), datos.contrasena(), sesion.rol())) {
             new SecurityContextLogoutHandler().logout(request, response, auth);
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La contraseña cambió, vuelve a entrar");
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "La cuenta cambió, vuelve a entrar");
         }
         new CsrfAuthenticationStrategy(csrfRepo).onAuthentication(auth, request, response);
         return sesion;

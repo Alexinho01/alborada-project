@@ -72,8 +72,10 @@ public class SesionService {
     }
 
     @Transactional(readOnly = true)
-    public boolean contrasenaVigente(Long usuarioId, String contrasena) {
-        return encoder.matches(contrasena, usuarioRepo.findById(usuarioId).orElseThrow().getContrasena());
+    public boolean sigueVigente(Long usuarioId, String contrasena, String rol) {
+        Usuario u = usuarioRepo.findById(usuarioId).orElseThrow();
+        return u.isActivo() && u.getRoles().stream().anyMatch(r -> r.getNombre().equals(rol))
+                && encoder.matches(contrasena, u.getContrasena());
     }
 
     @Transactional(readOnly = true)

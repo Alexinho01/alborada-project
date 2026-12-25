@@ -35,9 +35,7 @@ public class EnlaceService {
 
     @Transactional
     public String crear(Usuario usuario) {
-        for (EnlaceAcceso anterior : enlaceRepo.findByUsuarioAndUsadoFalse(usuario)) {
-            anterior.setUsado(true);
-        }
+        anular(usuario);
 
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);
@@ -50,6 +48,12 @@ public class EnlaceService {
         enlaceRepo.save(enlace);
 
         return url + "/crear-contrasena?codigo=" + codigo;
+    }
+
+    // Los pendientes dejan de servir
+    @Transactional
+    public void anular(Usuario usuario) {
+        enlaceRepo.findByUsuarioAndUsadoFalse(usuario).forEach(enlace -> enlace.setUsado(true));
     }
 
     @Transactional
